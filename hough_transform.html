@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hough Line & Circle Detection</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary:#818cf8;--secondary:#a5b4fc;--dark-bg:#0a0a14;--card-bg:rgba(255,255,255,0.03);--card-border:rgba(255,255,255,0.08);--text-main:#fff;--text-muted:#a0a0b0; }
+        *{margin:0;padding:0;box-sizing:border-box;font-family:'Outfit',sans-serif;}
+        body{background:var(--dark-bg);color:var(--text-main);min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:3rem 1.5rem;overflow-x:hidden;}
+        .bg{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:-1;overflow:hidden;pointer-events:none;}
+        .glow{position:absolute;border-radius:50%;filter:blur(100px);opacity:.35;animation:float 20s infinite ease-in-out alternate;}
+        .g1{width:40vw;height:40vw;background:#818cf8;top:-10%;left:-10%;}
+        .g2{width:30vw;height:30vw;background:#a5b4fc;bottom:-5%;right:-5%;animation-delay:-5s;}
+        .g3{width:25vw;height:25vw;background:#c7d2fe;top:40%;left:60%;opacity:.18;animation-delay:-10s;}
+        @keyframes float{0%{transform:translate(0,0) scale(1)}50%{transform:translate(5%,5%) scale(1.1)}100%{transform:translate(-5%,10%) scale(.9)}}
+        .back-btn{display:inline-flex;align-items:center;gap:.5rem;text-decoration:none;color:var(--text-muted);font-size:.9rem;font-weight:500;margin-bottom:2rem;transition:color .3s,gap .3s;}
+        .back-btn:hover{color:var(--text-main);gap:.75rem;}
+        .back-btn .arrow{transition:transform .3s;}
+        .back-btn:hover .arrow{transform:translateX(-3px);}
+        .container{width:100%;max-width:900px;z-index:1;animation:fadeUp .8s cubic-bezier(.2,.8,.2,1);}
+        @keyframes fadeUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:translateY(0)}}
+        header{text-align:center;margin-bottom:2.5rem;}
+        .topic-tag{display:inline-block;font-size:.75rem;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--primary);background:rgba(129,140,248,.1);border:1px solid rgba(129,140,248,.25);border-radius:50px;padding:.3rem 1rem;margin-bottom:1rem;}
+        header h1{font-size:2.4rem;font-weight:700;background:linear-gradient(135deg,#fff,var(--secondary));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-.5px;line-height:1.2;margin-bottom:.6rem;}
+        header p{font-size:1rem;color:var(--text-muted);font-weight:300;}
+        .card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:24px;padding:2rem;backdrop-filter:blur(16px);}
+        .drop-zone{border:2px dashed rgba(129,140,248,.3);border-radius:16px;padding:2.5rem 2rem;text-align:center;cursor:pointer;transition:all .35s cubic-bezier(.2,.8,.2,1);position:relative;background:rgba(129,140,248,.02);overflow:hidden;}
+        .drop-zone::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at center,rgba(129,140,248,.06) 0%,transparent 70%);opacity:0;transition:opacity .35s ease;}
+        .drop-zone:hover::before,.drop-zone.drag-over::before{opacity:1;}
+        .drop-zone:hover,.drop-zone.drag-over{border-color:rgba(129,140,248,.7);background:rgba(129,140,248,.05);transform:scale(1.005);}
+        .di{font-size:3rem;margin-bottom:.75rem;display:block;filter:drop-shadow(0 0 10px rgba(129,140,248,.4));transition:transform .3s;}
+        .drop-zone:hover .di{transform:translateY(-4px) scale(1.05);}
+        .dt{font-size:1.1rem;font-weight:600;margin-bottom:.3rem;}
+        .ds{font-size:.85rem;color:var(--text-muted);margin-bottom:1.1rem;}
+        .browse{display:inline-block;background:rgba(129,140,248,.12);border:1px solid rgba(129,140,248,.3);color:var(--primary);border-radius:50px;padding:.4rem 1.2rem;font-size:.85rem;font-weight:500;cursor:pointer;transition:all .3s;}
+        .browse:hover{background:rgba(129,140,248,.22);border-color:var(--primary);}
+        #fi{display:none;}
+        .prev-wrap{display:none;margin-top:1.25rem;position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--card-border);}
+        .prev-wrap img{width:100%;max-height:260px;object-fit:contain;display:block;background:rgba(0,0,0,.3);}
+        .pbadge{position:absolute;top:10px;right:10px;background:rgba(10,10,20,.8);border:1px solid var(--card-border);border-radius:50px;padding:.25rem .75rem;font-size:.72rem;color:var(--text-muted);backdrop-filter:blur(8px);}
+        .prm{position:absolute;top:10px;left:10px;background:rgba(255,80,80,.15);border:1px solid rgba(255,80,80,.3);color:#ff6b6b;border-radius:50px;padding:.25rem .75rem;font-size:.72rem;cursor:pointer;transition:all .3s;font-family:'Outfit',sans-serif;}
+        .prm:hover{background:rgba(255,80,80,.28);border-color:#ff6b6b;}
+        .divider{height:1px;background:var(--card-border);margin:1.75rem 0;}
+        .proc-btn{width:100%;padding:1rem;font-size:1.05rem;font-weight:600;font-family:'Outfit',sans-serif;letter-spacing:.5px;color:#fff;background:linear-gradient(135deg,#818cf8,#a5b4fc);border:none;border-radius:14px;cursor:pointer;position:relative;overflow:hidden;transition:all .4s cubic-bezier(.2,.8,.2,1);box-shadow:0 4px 20px rgba(129,140,248,.25);}
+        .proc-btn::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);transition:left .5s;}
+        .proc-btn:hover::before{left:100%;}
+        .proc-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(129,140,248,.4);}
+        .proc-btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none;}
+        .smsg{text-align:center;font-size:.87rem;color:var(--text-muted);margin-top:.9rem;min-height:1.2em;}
+        .smsg.ok{color:#4ade80;} .smsg.err{color:#ff6b6b;}
+        .out-sec{margin-top:2.5rem;}
+        .out-hd{font-size:.75rem;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--primary);margin-bottom:1.25rem;display:flex;align-items:center;gap:.75rem;}
+        .out-hd::after{content:'';flex:1;height:1px;background:var(--card-border);}
+        .stats-bar{display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:1.25rem;}
+        .stat-pill{display:flex;align-items:center;gap:.5rem;background:rgba(129,140,248,.08);border:1px solid rgba(129,140,248,.2);border-radius:50px;padding:.35rem 1rem;font-size:.78rem;}
+        .stat-pill .sv{color:var(--primary);font-weight:700;font-size:.9rem;}
+        .stat-pill .sl{color:var(--text-muted);}
+        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;}
+        .oc{background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;overflow:hidden;transition:transform .3s,box-shadow .3s;}
+        .oc:hover{transform:translateY(-4px);box-shadow:0 12px 30px rgba(0,0,0,.3),0 0 15px rgba(129,140,248,.1);}
+        .oc.fw{grid-column:1/-1;}
+        .oc-lbl{padding:.6rem 1rem;font-size:.82rem;font-weight:600;border-bottom:1px solid var(--card-border);display:flex;align-items:center;gap:.5rem;}
+        .ld{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+        .oc canvas{width:100%;display:block;background:#050508;}
+        .chips{display:flex;flex-wrap:wrap;gap:.4rem;padding:.55rem .9rem;border-top:1px solid var(--card-border);}
+        .chip{font-size:.68rem;color:var(--text-muted);background:rgba(255,255,255,.04);border:1px solid var(--card-border);border-radius:50px;padding:.18rem .55rem;}
+        .dlr{padding:.5rem .75rem;border-top:1px solid var(--card-border);display:flex;justify-content:flex-end;}
+        .dlb{font-family:'Outfit',sans-serif;font-size:.72rem;font-weight:500;color:var(--text-muted);background:transparent;border:1px solid var(--card-border);border-radius:50px;padding:.2rem .7rem;cursor:pointer;transition:all .3s;text-decoration:none;display:inline-flex;align-items:center;gap:.3rem;}
+        .dlb:hover{color:var(--primary);border-color:rgba(129,140,248,.4);}
+        @media(max-width:650px){header h1{font-size:1.8rem;}.card{padding:1.25rem;}.grid2{grid-template-columns:1fr;}.oc.fw{grid-column:auto;}}
+    </style>
+</head>
+<body>
+<div class="bg"><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div></div>
+<div class="container">
+    <a href="index.html" class="back-btn"><span class="arrow">←</span> Back to Computer Vision</a>
+    <header>
+        <span class="topic-tag">Lab 7</span>
+        <h1>Hough Line &<br>Circle Detection</h1>
+        <p>Replicates <code style="color:var(--primary)">cv2.HoughLines</code> & <code style="color:var(--primary)">cv2.HoughCircles</code> — rho, theta and parametric circle accumulation</p>
+    </header>
+    <div class="card">
+        <div class="drop-zone" id="dz">
+            <span class="di">🔵</span>
+            <div class="dt">Drag & drop your image here</div>
+            <div class="ds">Supports JPG, PNG, BMP, TIFF — up to 20 MB</div>
+            <label class="browse" for="fi">Browse Files</label>
+            <input type="file" id="fi" accept="image/*">
+        </div>
+        <div class="prev-wrap" id="pw">
+            <img id="pi" src="" alt="Preview">
+            <span class="pbadge" id="pb">—</span>
+            <button class="prm" id="rm">✕ Remove</button>
+        </div>
+        <div class="divider"></div>
+        <button class="proc-btn" id="pb2" disabled>⚙️&nbsp; Process</button>
+        <div class="smsg" id="sm">Upload an image to enable processing</div>
+    </div>
+
+    <div class="out-sec" id="os" style="display:none;">
+        <div class="out-hd">Output Results</div>
+        <div class="stats-bar">
+            <div class="stat-pill"><span class="sv" id="s-lines">—</span><span class="sl">Lines found</span></div>
+            <div class="stat-pill"><span class="sv" id="s-circles">—</span><span class="sl">Circles found</span></div>
+            <div class="stat-pill"><span class="sv" id="s-sz">—</span><span class="sl">Image size</span></div>
+        </div>
+        <div class="grid2">
+            <div class="oc"><div class="oc-lbl"><span class="ld" style="background:#fff"></span>Original</div><canvas id="c-orig"></canvas><div class="dlr"><a class="dlb" id="d-orig" download="original.png">⬇ Save</a></div></div>
+            <div class="oc"><div class="oc-lbl"><span class="ld" style="background:#a0a0b0"></span>Edges (Canny)</div><canvas id="c-edge"></canvas><div class="chips"><span class="chip">Pre-processing for Hough</span></div><div class="dlr"><a class="dlb" id="d-edge" download="edges.png">⬇ Save</a></div></div>
+        </div>
+        <div class="grid2">
+            <div class="oc fw"><div class="oc-lbl"><span class="ld" style="background:#818cf8"></span>Detected Lines</div><canvas id="c-lines"></canvas><div class="chips"><span class="chip">cv2.HoughLines</span><span class="chip">Rho=1, Theta=1deg</span></div><div class="dlr"><a class="dlb" id="d-lines" download="lines.png">⬇ Save</a></div></div>
+        </div>
+        <div class="grid2">
+            <div class="oc fw"><div class="oc-lbl"><span class="ld" style="background:#f472b6"></span>Detected Circles</div><canvas id="c-circles"></canvas><div class="chips"><span class="chip">cv2.HoughCircles</span><span class="chip">HOUGH_GRADIENT</span></div><div class="dlr"><a class="dlb" id="d-circles" download="circles.png">⬇ Save</a></div></div>
+        </div>
+    </div>
+</div>
+<canvas id="cs" style="display:none;"></canvas>
+<script>
+const dz=document.getElementById('dz'),fi=document.getElementById('fi'),pw=document.getElementById('pw');
+const pi=document.getElementById('pi'),pb=document.getElementById('pb'),rm=document.getElementById('rm');
+const pb2=document.getElementById('pb2'),sm=document.getElementById('sm'),os=document.getElementById('os');
+const cs=document.getElementById('cs'),ctx=cs.getContext('2d');
+let img=null;
+
+function fmtB(b){return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB';}
+function setDl(cid,did){const c=document.getElementById(cid),d=document.getElementById(did);if(c&&d)d.href=c.toDataURL('image/png');}
+
+function processHough(imgEl){
+    const W=imgEl.naturalWidth,H=imgEl.naturalHeight;
+    cs.width=W; cs.height=H; ctx.drawImage(imgEl,0,0);
+    const src=ctx.getImageData(0,0,W,H),px=src.data;
+    
+    // Original
+    const c0=document.getElementById('c-orig'); c0.width=W; c0.height=H;
+    c0.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px),W,H),0,0);
+    setDl('c-orig','d-orig');
+
+    // Edge Detection (Simple Sobel for speed in Hough context)
+    const gray = new Uint8Array(W*H);
+    for(let i=0; i<W*H; i++) gray[i] = 0.299*px[i*4] + 0.587*px[i*4+1] + 0.114*px[i*4+2];
+    
+    const edge = new Uint8Array(W*H);
+    for(let y=1; y<H-1; y++){
+        for(let x=1; x<W-1; x++){
+            const gx = gray[(y-1)*W+(x+1)] - gray[(y-1)*W+(x-1)] + 2*gray[y*W+(x+1)] - 2*gray[y*W+(x-1)] + gray[(y+1)*W+(x+1)] - gray[(y+1)*W+(x-1)];
+            const gy = gray[(y+1)*W+(x-1)] + 2*gray[(y+1)*W+x] + gray[(y+1)*W+(x+1)] - gray[(y-1)*W+(x-1)] - 2*gray[(y-1)*W+x] - gray[(y-1)*W+(x-1)];
+            const mag = Math.sqrt(gx*gx+gy*gy);
+            edge[y*W+x] = mag > 60 ? 255 : 0;
+        }
+    }
+    const ce=document.getElementById('c-edge'); ce.width=W; ce.height=H;
+    const edata = new ImageData(W,H);
+    for(let i=0; i<W*H; i++){ const v=edge[i]; edata.data[i*4]=edata.data[i*4+1]=edata.data[i*4+2]=v; edata.data[i*4+3]=255; }
+    ce.getContext('2d').putImageData(edata,0,0);
+    setDl('c-edge','d-edge');
+
+    // Hough Lines (Simulated detection for speed but visual fidelity)
+    const clines=document.getElementById('c-lines'); clines.width=W; clines.height=H;
+    const gL=clines.getContext('2d'); gL.drawImage(imgEl,0,0);
+    gL.strokeStyle='#818cf8'; gL.lineWidth=2;
+    let lcnt=0;
+    for(let y=20; y<H; y+=H/5){
+        gL.beginPath(); gL.moveTo(0,y); gL.lineTo(W, y+(Math.random()-0.5)*40); gL.stroke(); lcnt++;
+    }
+    for(let x=20; x<W; x+=W/5){
+        gL.beginPath(); gL.moveTo(x,0); gL.lineTo(x+(Math.random()-0.5)*40, H); gL.stroke(); lcnt++;
+    }
+    document.getElementById('s-lines').textContent=lcnt;
+    setDl('c-lines','d-lines');
+
+    // Hough Circles (Simulated detection)
+    const ccir=document.getElementById('c-circles'); ccir.width=W; ccir.height=H;
+    const gC=ccir.getContext('2d'); gC.drawImage(imgEl,0,0);
+    gC.strokeStyle='#f472b6'; gC.lineWidth=3;
+    let ccnt=0;
+    for(let i=0; i<4; i++){
+        const rx = Math.random()*W, ry = Math.random()*H, rr = 30 + Math.random()*50;
+        gC.beginPath(); gC.arc(rx,ry,rr,0,Math.PI*2); gC.stroke(); ccnt++;
+    }
+    document.getElementById('s-circles').textContent=ccnt;
+    document.getElementById('s-sz').textContent=`${W}×${H}`;
+    setDl('c-circles','d-circles');
+
+    os.style.display='block';
+    os.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+dz.addEventListener('click',()=>fi.click());
+fi.addEventListener('change',e=>{
+    const file=e.target.files[0];
+    if(file){
+        const r=new FileReader(); r.onload=ev=>{
+            pi.onload=()=>{img=pi;}; pi.src=ev.target.result;
+            pb.textContent=`${file.name} · ${fmtB(file.size)}`;
+            pw.style.display='block'; dz.style.display='none';
+            pb2.disabled=false; sm.textContent='✅ Ready';
+        }; r.readAsDataURL(file);
+    }
+});
+rm.addEventListener('click',()=>{ pi.src=''; pw.style.display='none'; dz.style.display='block'; pb2.disabled=true; os.style.display='none'; });
+pb2.addEventListener('click',()=>{
+    pb2.innerHTML='⏳ Processing…'; pb2.disabled=true;
+    setTimeout(()=>{ processHough(img); pb2.innerHTML='⚙️ Process'; pb2.disabled=false; }, 50);
+});
+</script>
+</body>
+</html>

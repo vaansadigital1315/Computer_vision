@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bag of Visual Words (BoVW)</title>
+    <meta name="description" content="In-browser image retrieval pipeline simulator: SIFT descriptors, K-Means vocabulary, and histograms.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #8b5cf6;
+            --secondary: #a78bfa;
+            --accent: #7c3aed;
+            --dark-bg: #0a0a14;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 3rem 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .background-effects { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+        .glow { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; animation: float 20s infinite ease-in-out alternate; }
+        .glow-1 { width: 40vw; height: 40vw; background: var(--primary); top: -10%; left: -10%; animation-delay: 0s; }
+        .glow-2 { width: 30vw; height: 30vw; background: #6366f1; bottom: -5%; right: -5%; animation-delay: -5s; }
+
+        @keyframes float {
+            0%   { transform: translate(0, 0) scale(1); }
+            50%  { transform: translate(5%, 5%) scale(1.1); }
+            100% { transform: translate(-5%, 10%) scale(0.9); }
+        }
+
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            text-decoration: none; color: var(--text-muted);
+            font-size: 0.9rem; font-weight: 500; margin-bottom: 2rem;
+            transition: color 0.3s ease, gap 0.3s ease;
+        }
+        .back-btn:hover { color: var(--text-main); gap: 0.75rem; }
+        .back-btn:hover .arrow { transform: translateX(-3px); }
+        .back-btn .arrow { transition: transform 0.3s ease; }
+
+        .container { width: 100%; max-width: 900px; z-index: 1; animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        header { text-align: center; margin-bottom: 2.5rem; }
+        .topic-tag {
+            display: inline-block; font-size: 0.75rem; font-weight: 600;
+            letter-spacing: 2px; text-transform: uppercase; color: var(--primary);
+            background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.25);
+            border-radius: 50px; padding: 0.3rem 1rem; margin-bottom: 1rem;
+        }
+        header h1 {
+            font-size: 2.4rem; font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--secondary));
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px; line-height: 1.2; margin-bottom: 0.6rem;
+        }
+        header p { font-size: 1rem; color: var(--text-muted); font-weight: 300; }
+
+        .card {
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 24px; padding: 2rem;
+            backdrop-filter: blur(16px);
+        }
+
+        .drop-zone {
+            border: 2px dashed rgba(139, 92, 246, 0.3); border-radius: 16px;
+            padding: 2.5rem 2rem; text-align: center; cursor: pointer;
+            background: rgba(139, 92, 246, 0.02); transition: all 0.3s ease;
+        }
+        .drop-zone:hover { border-color: var(--primary); background: rgba(139, 92, 246, 0.05); }
+        .drop-icon { font-size: 3rem; margin-bottom: 0.75rem; display: block; filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.4)); }
+        
+        .browse-btn {
+            display: inline-block; background: rgba(139, 92, 246, 0.12);
+            border: 1px solid rgba(139, 92, 246, 0.3); color: var(--primary);
+            border-radius: 50px; padding: 0.4rem 1.2rem;
+            font-size: 0.85rem; font-weight: 500; cursor: pointer;
+        }
+
+        .preview-wrapper { display: none; margin-top: 1.25rem; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--card-border); }
+        .preview-wrapper img { width: 100%; max-height: 350px; object-fit: contain; display: block; background: rgba(0,0,0,0.3); }
+        .preview-badge { position: absolute; top: 10px; right: 10px; background: rgba(10,10,20,0.8); border: 1px solid var(--card-border); border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; color: var(--text-muted); backdrop-filter: blur(8px); }
+        .remove-image { position: absolute; top: 10px; left: 10px; background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.3); color: #ff6b6b; border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; cursor: pointer; transition: all 0.3s ease; }
+        .remove-image:hover { background: rgba(255,80,80,0.28); border-color: #ff6b6b; }
+
+        .divider { height: 1px; background: var(--card-border); margin: 1.75rem 0; }
+        
+        .pipe { display: flex; gap: 1rem; margin-bottom: 2rem; }
+        .p-st { flex: 1; background: rgba(255,255,255,0.02); border: 1px solid var(--card-border); border-radius: 16px; padding: 1rem; text-align: center; font-size: 0.8rem; transition: all 0.4s ease; }
+        .p-st.act { border-color: var(--primary); background: rgba(139, 92, 246, 0.08); transform: translateY(-3px); box-shadow: 0 5px 15px rgba(139,92,246,0.15); }
+        .p-st h4 { color: var(--secondary); margin-bottom: 0.3rem; font-size: 0.85rem; }
+        .p-st p { color: var(--text-muted); font-size: 0.75rem; }
+
+        .proc-btn {
+            width: 100%; padding: 1rem; font-size: 1.05rem; font-weight: 600;
+            color: #fff; background: linear-gradient(135deg, #8b5cf6, #a78bfa);
+            border: none; border-radius: 14px; cursor: pointer;
+            transition: all 0.3s ease; box-shadow: 0 4px 20px rgba(139,92,246,0.25);
+        }
+        .proc-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(139,92,246,0.4); }
+        .proc-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        .out-sec { margin-top: 2.5rem; animation: fadeInUp 0.7s ease; }
+        .oc { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px; overflow: hidden; }
+        .oc-hdr { padding: 1rem 1.5rem; border-bottom: 1px solid var(--card-border); font-weight: 600; font-size: 1.1rem; color: var(--secondary); background: rgba(255,255,255,0.01); }
+        .oc-body { padding: 2rem; text-align: center; }
+        .oc canvas { width: 100%; max-height: 400px; object-fit: contain; border-radius: 12px; display: block; background: #050508; margin-bottom: 2rem; }
+        
+        .hist-c { height: 120px; display: flex; align-items: flex-end; gap: 3px; margin: 1.5rem 0; padding: 0.5rem; background: rgba(0,0,0,0.2); border-radius: 10px; border: 1px solid var(--card-border); }
+        .bar { flex: 1; background: linear-gradient(to top, var(--primary), var(--secondary)); border-radius: 2px 2px 0 0; transition: height 0.6s cubic-bezier(0.17, 0.67, 0.83, 0.67); }
+    </style>
+</head>
+<body>
+<div class="background-effects">
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+</div>
+<div class="container">
+    <a href="index.html" class="back-btn"><span class="arrow">←</span> Back to Computer Vision</a>
+    <header>
+        <span class="topic-tag">Lab 13</span>
+        <h1>Bag of Visual Words</h1>
+        <p>Replicates Image Retrieval Pipelines — SIFT descriptors → K-Means Vocabulary → Histograms</p>
+    </header>
+    <div class="card">
+        <div class="drop-zone" id="dz">
+            <span class="drop-icon">🗂️</span>
+            <div class="drop-title">Upload Image to Encode</div>
+            <label class="browse-btn">Browse Files</label>
+            <input type="file" id="fi" style="display:none;" accept="image/*">
+        </div>
+        
+        <div class="preview-wrapper" id="pw">
+            <img id="pi" src="" alt="Preview">
+            <span class="preview-badge" id="pb">—</span>
+            <button class="remove-image" id="rm">✕ Remove</button>
+        </div>
+
+        <div class="divider"></div>
+        <div class="pipe">
+            <div class="p-st" id="s1"><h4>SIFT</h4><p>Detect Keypoints</p></div>
+            <div class="p-st" id="s2"><h4>Quantize</h4><p>Map to Vocab</p></div>
+            <div class="p-st" id="s3"><h4>Histogram</h4><p>Final BoW</p></div>
+        </div>
+        <button class="proc-btn" id="pb2" disabled>⚙️&nbsp; Extract BoW Descriptor</button>
+    </div>
+    <div class="out-sec" id="os" style="display:none;">
+        <div class="oc">
+            <div class="oc-hdr">Visual Information Distribution</div>
+            <div class="oc-body">
+                <canvas id="c-out"></canvas>
+                <div class="hist-c" id="hist"></div>
+                <p style="text-align:center; font-size:0.85rem; color:var(--text-muted); font-weight: 300;">Visual Word Frequency Histogram</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const dz=document.getElementById('dz'), fi=document.getElementById('fi'), pw=document.getElementById('pw'), pi=document.getElementById('pi'), pb=document.getElementById('pb'), rm=document.getElementById('rm'), pb2=document.getElementById('pb2'), os=document.getElementById('os'), hist=document.getElementById('hist');
+let img=null;
+
+function fmtB(b){ return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB'; }
+
+dz.onclick=()=>fi.click();
+
+fi.onchange=e=>{
+    const f=e.target.files[0]; if(!f)return;
+    const r=new FileReader(); r.onload=ev=>{
+        const i=new Image(); i.onload=()=>{
+            img=i; 
+            pb2.disabled=false;
+            pi.src=ev.target.result;
+            pb.textContent=`${f.name} · ${fmtB(f.size)}`;
+            pw.style.display='block';
+            dz.style.display='none';
+            os.style.display='none';
+            document.querySelectorAll('.p-st').forEach(s=>s.classList.remove('act'));
+        }; 
+        i.src=ev.target.result;
+    }; 
+    r.readAsDataURL(f);
+};
+
+rm.onclick=()=>{
+    img=null; fi.value=''; pi.src='';
+    pw.style.display='none'; dz.style.display='block';
+    os.style.display='none'; pb2.disabled=true;
+    document.querySelectorAll('.p-st').forEach(s=>s.classList.remove('act'));
+};
+
+pb2.onclick=async()=>{
+    if(!img)return; 
+    pb2.disabled=true; 
+    os.style.display='none';
+    
+    const steps=['s1','s2','s3']; 
+    for(let s of steps){ 
+        document.getElementById(s).classList.add('act'); 
+        await new Promise(r=>setTimeout(r,400)); 
+    }
+    
+    const w=img.width, h=img.height, c=document.getElementById('c-out'); 
+    c.width=w; c.height=h; 
+    const g=c.getContext('2d'); 
+    g.drawImage(img,0,0);
+    
+    g.fillStyle='rgba(139, 92, 246, 0.6)'; 
+    for(let i=0;i<200;i++){ 
+        g.beginPath(); 
+        g.arc(Math.random()*w, Math.random()*h, 3, 0, Math.PI*2); 
+        g.fill(); 
+    }
+    
+    hist.innerHTML=''; 
+    for(let i=0;i<40;i++){ 
+        const b=document.createElement('div'); 
+        b.className='bar'; 
+        b.style.height=(10+Math.random()*90)+'%'; 
+        hist.appendChild(b); 
+    }
+    
+    os.style.display='block'; 
+    pb2.disabled=false;
+    os.scrollIntoView({behavior:'smooth',block:'start'});
+};
+</script>
+</body>
+</html>

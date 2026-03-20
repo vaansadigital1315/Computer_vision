@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global & Adaptive Thresholding</title>
+    <meta name="description" content="Upload an image to apply Global and Adaptive Thresholding using Computer Vision techniques.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #a78bfa;
+            --secondary: #f472b6;
+            --accent: #818cf8;
+            --dark-bg: #0a0a14;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 3rem 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Background Glows */
+        .background-effects { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+        .glow { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; animation: float 20s infinite ease-in-out alternate; }
+        .glow-1 { width: 40vw; height: 40vw; background: #a78bfa; top: -10%; left: -10%; animation-delay: 0s; }
+        .glow-2 { width: 30vw; height: 30vw; background: #f472b6; bottom: -5%; right: -5%; animation-delay: -5s; }
+        .glow-3 { width: 25vw; height: 25vw; background: #818cf8; top: 40%; left: 60%; opacity: 0.2; animation-delay: -10s; }
+
+        @keyframes float {
+            0%   { transform: translate(0, 0) scale(1); }
+            50%  { transform: translate(5%, 5%) scale(1.1); }
+            100% { transform: translate(-5%, 10%) scale(0.9); }
+        }
+
+        /* Back button */
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            text-decoration: none; color: var(--text-muted);
+            font-size: 0.9rem; font-weight: 500; margin-bottom: 2rem;
+            transition: color 0.3s ease, gap 0.3s ease;
+        }
+        .back-btn:hover { color: var(--text-main); gap: 0.75rem; }
+        .back-btn .arrow { transition: transform 0.3s ease; }
+        .back-btn:hover .arrow { transform: translateX(-3px); }
+
+        /* Container */
+        .container { width: 100%; max-width: 680px; z-index: 1; animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header */
+        header { text-align: center; margin-bottom: 2.5rem; }
+        .topic-tag {
+            display: inline-block; font-size: 0.75rem; font-weight: 600;
+            letter-spacing: 2px; text-transform: uppercase; color: var(--primary);
+            background: rgba(167, 139, 250, 0.1); border: 1px solid rgba(167, 139, 250, 0.25);
+            border-radius: 50px; padding: 0.3rem 1rem; margin-bottom: 1rem;
+        }
+        header h1 {
+            font-size: 2.2rem; font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--secondary));
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px; line-height: 1.25; margin-bottom: 0.6rem;
+        }
+        header p { font-size: 1rem; color: var(--text-muted); font-weight: 300; }
+
+        /* Upload Card */
+        .upload-card {
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 24px; padding: 2rem;
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        }
+
+        /* Drop Zone */
+        .drop-zone {
+            border: 2px dashed rgba(167, 139, 250, 0.3); border-radius: 16px;
+            padding: 2.5rem 2rem; text-align: center; cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+            position: relative; background: rgba(167, 139, 250, 0.02); overflow: hidden;
+        }
+        .drop-zone::before {
+            content: ''; position: absolute; inset: 0;
+            background: radial-gradient(circle at center, rgba(167,139,250,0.06) 0%, transparent 70%);
+            opacity: 0; transition: opacity 0.35s ease;
+        }
+        .drop-zone:hover::before, .drop-zone.drag-over::before { opacity: 1; }
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: rgba(167, 139, 250, 0.7);
+            background: rgba(167, 139, 250, 0.05); transform: scale(1.005);
+        }
+        .drop-zone.drag-over { border-color: var(--primary); box-shadow: 0 0 30px rgba(167,139,250,0.2); }
+        .drop-icon { font-size: 3rem; margin-bottom: 0.75rem; display: block; transition: transform 0.3s ease; filter: drop-shadow(0 0 10px rgba(167,139,250,0.4)); }
+        .drop-zone:hover .drop-icon { transform: translateY(-4px) scale(1.05); }
+        .drop-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.3rem; }
+        .drop-sub { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.1rem; }
+        .browse-btn {
+            display: inline-block; background: rgba(167,139,250,0.12);
+            border: 1px solid rgba(167,139,250,0.3); color: var(--primary);
+            border-radius: 50px; padding: 0.4rem 1.2rem;
+            font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: all 0.3s ease;
+        }
+        .browse-btn:hover { background: rgba(167,139,250,0.22); border-color: var(--primary); }
+        #file-input { display: none; }
+
+        /* Preview */
+        .preview-wrapper { display: none; margin-top: 1.25rem; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--card-border); }
+        .preview-wrapper img { width: 100%; max-height: 280px; object-fit: contain; display: block; background: rgba(0,0,0,0.3); }
+        .preview-badge { position: absolute; top: 10px; right: 10px; background: rgba(10,10,20,0.8); border: 1px solid var(--card-border); border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; color: var(--text-muted); backdrop-filter: blur(8px); }
+        .remove-image { position: absolute; top: 10px; left: 10px; background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.3); color: #ff6b6b; border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; cursor: pointer; transition: all 0.3s ease; font-family: 'Outfit', sans-serif; }
+        .remove-image:hover { background: rgba(255,80,80,0.28); border-color: #ff6b6b; }
+
+        /* Divider */
+        .divider { height: 1px; background: var(--card-border); margin: 1.75rem 0; }
+
+        /* Process Button */
+        .process-btn {
+            width: 100%; padding: 1rem; font-size: 1.05rem; font-weight: 600;
+            font-family: 'Outfit', sans-serif; letter-spacing: 0.5px; color: #fff;
+            background: linear-gradient(135deg, #a78bfa, #f472b6);
+            border: none; border-radius: 14px; cursor: pointer;
+            position: relative; overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            box-shadow: 0 4px 20px rgba(167,139,250,0.25);
+        }
+        .process-btn::before {
+            content: ''; position: absolute; top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+            transition: left 0.5s ease;
+        }
+        .process-btn:hover::before { left: 100%; }
+        .process-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(167,139,250,0.4); }
+        .process-btn:active { transform: translateY(0); }
+        .process-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* Status */
+        .status-msg { text-align: center; font-size: 0.87rem; color: var(--text-muted); margin-top: 0.9rem; min-height: 1.2em; }
+        .status-msg.ready { color: #4ade80; }
+        .status-msg.error { color: #ff6b6b; }
+
+        /* ── OUTPUT SECTION ── */
+        .output-section { margin-top: 2.5rem; animation: fadeInUp 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        .output-heading {
+            font-size: 0.75rem; font-weight: 600; letter-spacing: 2px;
+            text-transform: uppercase; color: var(--primary); margin-bottom: 1.25rem;
+            display: flex; align-items: center; gap: 0.75rem;
+        }
+        .output-heading::after { content: ''; flex: 1; height: 1px; background: var(--card-border); }
+
+        .output-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+        .output-card {
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 16px; overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .output-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.3), 0 0 15px rgba(167,139,250,0.12);
+        }
+
+        .output-card-label {
+            padding: 0.6rem 1rem; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--card-border);
+            display: flex; align-items: center; gap: 0.5rem;
+        }
+        .label-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+        .output-card canvas { width: 100%; display: block; background: #050508; }
+
+        .info-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 1rem; border-top: 1px solid var(--card-border); }
+        .chip { font-size: 0.7rem; letter-spacing: 0.5px; color: var(--text-muted); background: rgba(255,255,255,0.04); border: 1px solid var(--card-border); border-radius: 50px; padding: 0.2rem 0.6rem; }
+
+        .download-row { padding: 0.55rem 0.75rem; border-top: 1px solid var(--card-border); display: flex; justify-content: flex-end; }
+        .dl-btn {
+            font-family: 'Outfit', sans-serif; font-size: 0.73rem; font-weight: 500;
+            color: var(--text-muted); background: transparent;
+            border: 1px solid var(--card-border); border-radius: 50px;
+            padding: 0.2rem 0.7rem; cursor: pointer; transition: all 0.3s ease;
+            text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;
+        }
+        .dl-btn:hover { color: var(--primary); border-color: rgba(167,139,250,0.4); }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            header h1 { font-size: 1.7rem; }
+            .upload-card { padding: 1.25rem; }
+            .output-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="background-effects">
+        <div class="glow glow-1"></div>
+        <div class="glow glow-2"></div>
+        <div class="glow glow-3"></div>
+    </div>
+
+    <div class="container">
+        <a href="index.html" class="back-btn" id="back-btn">
+            <span class="arrow">←</span> Back to Computer Vision
+        </a>
+
+        <header>
+            <span class="topic-tag">Lab 2</span>
+            <h1>Global & Adaptive<br>Thresholding</h1>
+            <p>Replicates OpenCV's <code style="font-size:0.85em;color:var(--primary)">cv2.threshold</code> &amp; <code style="font-size:0.85em;color:var(--primary)">cv2.adaptiveThreshold</code></p>
+        </header>
+
+        <div class="upload-card">
+            <!-- Drop Zone -->
+            <div class="drop-zone" id="drop-zone">
+                <span class="drop-icon">⬛</span>
+                <div class="drop-title">Drag & drop your image here</div>
+                <div class="drop-sub">Supports JPG, PNG, BMP, TIFF — up to 20 MB</div>
+                <label class="browse-btn" for="file-input">Browse Files</label>
+                <input type="file" id="file-input" accept="image/*">
+            </div>
+
+            <!-- Image Preview -->
+            <div class="preview-wrapper" id="preview-wrapper">
+                <img id="preview-img" src="" alt="Preview">
+                <span class="preview-badge" id="preview-badge">—</span>
+                <button class="remove-image" id="remove-btn">✕ Remove</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Process Button -->
+            <button class="process-btn" id="process-btn" disabled>
+                ⚙️&nbsp; Process
+            </button>
+            <div class="status-msg" id="status-msg">Upload an image to enable processing</div>
+        </div>
+
+        <!-- Output Section -->
+        <div class="output-section" id="output-section" style="display:none;">
+            <div class="output-heading">Output Results</div>
+            <div class="output-grid">
+
+                <!-- 1. Original Grayscale -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#a0a0b0;"></span>
+                        Grayscale
+                    </div>
+                    <canvas id="canvas-gray"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">COLOR_BGR2GRAY</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-gray" download="grayscale.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- 2. Global Threshold (Binary) -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#f8fafc;"></span>
+                        Global Threshold (Binary)
+                    </div>
+                    <canvas id="canvas-global-bin"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">THRESH_BINARY</span>
+                        <span class="chip">thresh=127</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-global-bin" download="global_binary.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- 3. Global Threshold (Binary Inverted) -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#1e1e2e; border:1px solid rgba(255,255,255,0.2);"></span>
+                        Global Threshold (Inv.)
+                    </div>
+                    <canvas id="canvas-global-inv"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">THRESH_BINARY_INV</span>
+                        <span class="chip">thresh=127</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-global-inv" download="global_binary_inv.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- 4. Otsu's Threshold -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#fbbf24;"></span>
+                        Otsu's Thresholding
+                    </div>
+                    <canvas id="canvas-otsu"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">THRESH_OTSU</span>
+                        <span class="chip" id="chip-otsu-val">auto thresh</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-otsu" download="otsu.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- 5. Adaptive Mean -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#a78bfa;"></span>
+                        Adaptive Mean
+                    </div>
+                    <canvas id="canvas-adapt-mean"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">ADAPTIVE_THRESH_MEAN_C</span>
+                        <span class="chip">blockSize=11  C=2</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-adapt-mean" download="adaptive_mean.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- 6. Adaptive Gaussian -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#f472b6;"></span>
+                        Adaptive Gaussian
+                    </div>
+                    <canvas id="canvas-adapt-gauss"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">ADAPTIVE_THRESH_GAUSSIAN_C</span>
+                        <span class="chip">blockSize=11  C=2</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-adapt-gauss" download="adaptive_gaussian.png">⬇ Save</a>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <canvas id="canvas-source" style="display:none;"></canvas>
+
+    <script>
+        // ─── DOM refs ─────────────────────────────────────────────────────────
+        const dropZone      = document.getElementById('drop-zone');
+        const fileInput     = document.getElementById('file-input');
+        const previewWrap   = document.getElementById('preview-wrapper');
+        const previewImg    = document.getElementById('preview-img');
+        const previewBadge  = document.getElementById('preview-badge');
+        const removeBtn     = document.getElementById('remove-btn');
+        const processBtn    = document.getElementById('process-btn');
+        const statusMsg     = document.getElementById('status-msg');
+        const outputSection = document.getElementById('output-section');
+        const srcCanvas     = document.getElementById('canvas-source');
+        const srcCtx        = srcCanvas.getContext('2d');
+
+        let loadedImage = null;
+
+        // ─── Utilities ────────────────────────────────────────────────────────
+        function formatBytes(b) {
+            if (b < 1024) return b + ' B';
+            if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+            return (b / 1048576).toFixed(2) + ' MB';
+        }
+
+        function renderToCanvas(id, w, h, imgData) {
+            const c = document.getElementById(id);
+            c.width = w; c.height = h;
+            c.getContext('2d').putImageData(imgData, 0, 0);
+        }
+
+        function setDownload(canvasId, linkId) {
+            document.getElementById(linkId).href =
+                document.getElementById(canvasId).toDataURL('image/png');
+        }
+
+        // ─── Grayscale helper ─────────────────────────────────────────────────
+        function toGrayArray(pixels, W, H) {
+            const gray = new Uint8Array(W * H);
+            for (let i = 0; i < W * H; i++) {
+                const idx = i * 4;
+                gray[i] = Math.round(0.299 * pixels[idx] + 0.587 * pixels[idx+1] + 0.114 * pixels[idx+2]);
+            }
+            return gray;
+        }
+
+        function grayToImageData(gray, W, H) {
+            const out = new ImageData(W, H);
+            for (let i = 0; i < W * H; i++) {
+                const idx = i * 4;
+                out.data[idx] = out.data[idx+1] = out.data[idx+2] = gray[i];
+                out.data[idx+3] = 255;
+            }
+            return out;
+        }
+
+        // ─── Global Threshold (Binary) ─────────────────────────────────────
+        // Equivalent: cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY)
+        function globalThreshold(gray, thresh, invert) {
+            const W = gray.length;
+            const out = new Uint8Array(W);
+            for (let i = 0; i < W; i++) {
+                const above = gray[i] > thresh;
+                out[i] = invert ? (above ? 0 : 255) : (above ? 255 : 0);
+            }
+            return out;
+        }
+
+        // ─── Otsu's Threshold ─────────────────────────────────────────────
+        // Equivalent: cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        function otsuThreshold(gray) {
+            const N = gray.length;
+            // Build histogram
+            const hist = new Array(256).fill(0);
+            for (let i = 0; i < N; i++) hist[gray[i]]++;
+
+            let sumAll = 0;
+            for (let t = 0; t < 256; t++) sumAll += t * hist[t];
+
+            let sumB = 0, wB = 0, maxVar = 0, bestT = 0;
+            for (let t = 0; t < 256; t++) {
+                wB += hist[t];
+                if (wB === 0) continue;
+                const wF = N - wB;
+                if (wF === 0) break;
+                sumB += t * hist[t];
+                const mB = sumB / wB;
+                const mF = (sumAll - sumB) / wF;
+                const between = wB * wF * (mB - mF) ** 2;
+                if (between > maxVar) { maxVar = between; bestT = t; }
+            }
+            return bestT;
+        }
+
+        // ─── Adaptive Threshold (Mean) ──────────────────────────────────────
+        // Equivalent: cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C,
+        //                                   cv2.THRESH_BINARY, blockSize, C)
+        function adaptiveMean(gray, W, H, blockSize, C) {
+            const half = Math.floor(blockSize / 2);
+            const out  = new Uint8Array(W * H);
+            for (let y = 0; y < H; y++) {
+                for (let x = 0; x < W; x++) {
+                    let sum = 0, count = 0;
+                    for (let dy = -half; dy <= half; dy++) {
+                        for (let dx = -half; dx <= half; dx++) {
+                            const ny = Math.min(H-1, Math.max(0, y + dy));
+                            const nx = Math.min(W-1, Math.max(0, x + dx));
+                            sum += gray[ny * W + nx];
+                            count++;
+                        }
+                    }
+                    const mean   = sum / count;
+                    const thresh = mean - C;
+                    out[y * W + x] = gray[y * W + x] > thresh ? 255 : 0;
+                }
+            }
+            return out;
+        }
+
+        // ─── Adaptive Threshold (Gaussian) ─────────────────────────────────
+        // Equivalent: cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+        //                                   cv2.THRESH_BINARY, blockSize, C)
+        function buildGaussianKernel(blockSize, sigma) {
+            const half   = Math.floor(blockSize / 2);
+            const kernel = [];
+            let   sum    = 0;
+            for (let dy = -half; dy <= half; dy++) {
+                for (let dx = -half; dx <= half; dx++) {
+                    const w = Math.exp(-(dx*dx + dy*dy) / (2 * sigma * sigma));
+                    kernel.push({ dx, dy, w });
+                    sum += w;
+                }
+            }
+            kernel.forEach(k => k.w /= sum); // normalise
+            return kernel;
+        }
+
+        function adaptiveGaussian(gray, W, H, blockSize, C) {
+            const sigma  = blockSize / 6;
+            const kernel = buildGaussianKernel(blockSize, sigma);
+            const out    = new Uint8Array(W * H);
+            for (let y = 0; y < H; y++) {
+                for (let x = 0; x < W; x++) {
+                    let weighted = 0;
+                    kernel.forEach(({ dx, dy, w }) => {
+                        const ny = Math.min(H-1, Math.max(0, y + dy));
+                        const nx = Math.min(W-1, Math.max(0, x + dx));
+                        weighted += gray[ny * W + nx] * w;
+                    });
+                    const thresh = weighted - C;
+                    out[y * W + x] = gray[y * W + x] > thresh ? 255 : 0;
+                }
+            }
+            return out;
+        }
+
+        function binaryToImageData(bin, W, H) {
+            const out = new ImageData(W, H);
+            for (let i = 0; i < W * H; i++) {
+                const idx = i * 4;
+                out.data[idx] = out.data[idx+1] = out.data[idx+2] = bin[i];
+                out.data[idx+3] = 255;
+            }
+            return out;
+        }
+
+        // ─── Core Processing ─────────────────────────────────────────────────
+        function processImage(img) {
+            const W = img.naturalWidth;
+            const H = img.naturalHeight;
+
+            srcCanvas.width = W; srcCanvas.height = H;
+            srcCtx.drawImage(img, 0, 0);
+            const src = srcCtx.getImageData(0, 0, W, H);
+
+            // 1. Grayscale
+            const gray = toGrayArray(src.data, W, H);
+            renderToCanvas('canvas-gray', W, H, grayToImageData(gray, W, H));
+
+            // 2. Global Binary  (thresh = 127, maxVal = 255)
+            const binGlobal = globalThreshold(gray, 127, false);
+            renderToCanvas('canvas-global-bin', W, H, binaryToImageData(binGlobal, W, H));
+
+            // 3. Global Binary Inverted
+            const binGlobalInv = globalThreshold(gray, 127, true);
+            renderToCanvas('canvas-global-inv', W, H, binaryToImageData(binGlobalInv, W, H));
+
+            // 4. Otsu's
+            const otsuT = otsuThreshold(gray);
+            document.getElementById('chip-otsu-val').textContent = `auto thresh = ${otsuT}`;
+            const binOtsu = globalThreshold(gray, otsuT, false);
+            renderToCanvas('canvas-otsu', W, H, binaryToImageData(binOtsu, W, H));
+
+            // 5. Adaptive Mean (blockSize=11, C=2)
+            const binMean = adaptiveMean(gray, W, H, 11, 2);
+            renderToCanvas('canvas-adapt-mean', W, H, binaryToImageData(binMean, W, H));
+
+            // 6. Adaptive Gaussian (blockSize=11, C=2)
+            const binGauss = adaptiveGaussian(gray, W, H, 11, 2);
+            renderToCanvas('canvas-adapt-gauss', W, H, binaryToImageData(binGauss, W, H));
+
+            // Download links
+            ['gray','global-bin','global-inv','otsu','adapt-mean','adapt-gauss'].forEach(id => {
+                setDownload('canvas-' + id, 'dl-' + id);
+            });
+
+            outputSection.style.display = 'block';
+            outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // ─── Image Loading ────────────────────────────────────────────────────
+        function loadImage(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                statusMsg.textContent = '⚠️ Please upload a valid image file.';
+                statusMsg.className = 'status-msg error'; return;
+            }
+            const reader = new FileReader();
+            reader.onload = e => {
+                previewImg.onload = () => { loadedImage = previewImg; };
+                previewImg.src = e.target.result;
+                previewBadge.textContent = `${file.name}  ·  ${formatBytes(file.size)}`;
+                previewWrap.style.display = 'block';
+                dropZone.style.display = 'none';
+                outputSection.style.display = 'none';
+                processBtn.disabled = false;
+                statusMsg.textContent = '✅ Image ready — click Process to continue';
+                statusMsg.className = 'status-msg ready';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ─── Events ───────────────────────────────────────────────────────────
+        dropZone.addEventListener('click',    () => fileInput.click());
+        fileInput.addEventListener('change',  e  => { if (e.target.files.length) loadImage(e.target.files[0]); });
+        dropZone.addEventListener('dragover', e  => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave',()  => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault(); dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length) loadImage(e.dataTransfer.files[0]);
+        });
+
+        removeBtn.addEventListener('click', () => {
+            previewImg.src = ''; previewWrap.style.display = 'none';
+            dropZone.style.display = 'block'; fileInput.value = '';
+            processBtn.disabled = true; outputSection.style.display = 'none';
+            loadedImage = null;
+            statusMsg.textContent = 'Upload an image to enable processing';
+            statusMsg.className = 'status-msg';
+        });
+
+        processBtn.addEventListener('click', () => {
+            if (!loadedImage) return;
+            processBtn.innerHTML = '⏳&nbsp; Processing…';
+            processBtn.disabled = true;
+            statusMsg.textContent = 'Applying thresholding operations…';
+            statusMsg.className = 'status-msg';
+
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    processImage(loadedImage);
+                    processBtn.innerHTML = '⚙️&nbsp; Process';
+                    processBtn.disabled = false;
+                    statusMsg.textContent = '✅ All outputs generated!';
+                    statusMsg.className = 'status-msg ready';
+                }, 50);
+            });
+        });
+    </script>
+</body>
+
+</html>

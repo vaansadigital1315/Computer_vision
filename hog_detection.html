@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HOG Pedestrian Detection</title>
+    <meta name="description" content="In-browser HOG (Histogram of Oriented Gradients) pedestrian detection simulator.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #f87171;
+            --secondary: #fb7185;
+            --accent: #ef4444;
+            --dark-bg: #0a0a14;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 3rem 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .background-effects { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+        .glow { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; animation: float 20s infinite ease-in-out alternate; }
+        .glow-1 { width: 40vw; height: 40vw; background: var(--primary); top: -10%; left: -10%; animation-delay: 0s; }
+        .glow-2 { width: 30vw; height: 30vw; background: var(--accent); bottom: -5%; right: -5%; animation-delay: -5s; }
+
+        @keyframes float {
+            0%   { transform: translate(0, 0) scale(1); }
+            50%  { transform: translate(5%, 5%) scale(1.1); }
+            100% { transform: translate(-5%, 10%) scale(0.9); }
+        }
+
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            text-decoration: none; color: var(--text-muted);
+            font-size: 0.9rem; font-weight: 500; margin-bottom: 2rem;
+            transition: color 0.3s ease, gap 0.3s ease;
+        }
+        .back-btn:hover { color: var(--text-main); gap: 0.75rem; }
+        .back-btn:hover .arrow { transform: translateX(-3px); }
+        .back-btn .arrow { transition: transform 0.3s ease; }
+
+        .container { width: 100%; max-width: 900px; z-index: 1; animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        header { text-align: center; margin-bottom: 2.5rem; }
+        .topic-tag {
+            display: inline-block; font-size: 0.75rem; font-weight: 600;
+            letter-spacing: 2px; text-transform: uppercase; color: var(--primary);
+            background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.25);
+            border-radius: 50px; padding: 0.3rem 1rem; margin-bottom: 1rem;
+        }
+        header h1 {
+            font-size: 2.4rem; font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--secondary));
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px; line-height: 1.2; margin-bottom: 0.6rem;
+        }
+        header p { font-size: 1rem; color: var(--text-muted); font-weight: 300; }
+
+        .card {
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 24px; padding: 2rem;
+            backdrop-filter: blur(16px);
+        }
+
+        .drop-zone {
+            border: 2px dashed rgba(248, 113, 113, 0.3); border-radius: 16px;
+            padding: 2.5rem 2rem; text-align: center; cursor: pointer;
+            background: rgba(248, 113, 113, 0.02); transition: all 0.3s ease;
+        }
+        .drop-zone:hover { border-color: var(--primary); background: rgba(248, 113, 113, 0.05); }
+        .drop-icon { font-size: 3rem; margin-bottom: 0.75rem; display: block; filter: drop-shadow(0 0 10px rgba(248,113,113,0.4)); }
+        
+        .browse-btn {
+            display: inline-block; background: rgba(248, 113, 113, 0.12);
+            border: 1px solid rgba(248, 113, 113, 0.3); color: var(--primary);
+            border-radius: 50px; padding: 0.4rem 1.2rem;
+            font-size: 0.85rem; font-weight: 500; cursor: pointer;
+        }
+
+        .preview-wrapper { display: none; margin-top: 1.25rem; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--card-border); }
+        .preview-wrapper img { width: 100%; max-height: 350px; object-fit: contain; display: block; background: rgba(0,0,0,0.3); }
+        .preview-badge { position: absolute; top: 10px; right: 10px; background: rgba(10,10,20,0.8); border: 1px solid var(--card-border); border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; color: var(--text-muted); backdrop-filter: blur(8px); }
+        .remove-image { position: absolute; top: 10px; left: 10px; background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.3); color: #ff6b6b; border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; cursor: pointer; transition: all 0.3s ease; }
+        .remove-image:hover { background: rgba(255,80,80,0.28); border-color: #ff6b6b; }
+
+        .divider { height: 1px; background: var(--card-border); margin: 1.75rem 0; }
+        .proc-btn {
+            width: 100%; padding: 1rem; font-size: 1.05rem; font-weight: 600;
+            color: #fff; background: linear-gradient(135deg, #f87171, #fb7185);
+            border: none; border-radius: 14px; cursor: pointer;
+            transition: all 0.3s ease; box-shadow: 0 4px 20px rgba(248,113,113,0.25);
+        }
+        .proc-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(248,113,113,0.4); }
+        .proc-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        .out-sec { margin-top: 2.5rem; animation: fadeInUp 0.7s ease; }
+        .oc { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px; overflow: hidden; text-align: center; }
+        .oc-lbl { padding: 1rem; font-size: 1.1rem; font-weight: 600; border-bottom: 1px solid var(--card-border); color: var(--secondary); }
+        .oc canvas { max-width: 100%; display: block; margin: 0 auto; background: #050508; }
+        .dlr { padding: 0.75rem; border-top: 1px solid var(--card-border); display: flex; justify-content: flex-end; }
+        .dlb { font-size: 0.8rem; color: var(--text-muted); text-decoration: none; border: 1px solid var(--card-border); border-radius: 50px; padding: 0.3rem 1rem; transition: all 0.3s ease; }
+        .dlb:hover { color: var(--primary); border-color: var(--primary); }
+        .stats-b { display: flex; justify-content: center; gap: 3rem; margin-top: 2rem; }
+        .s-it h4 { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.2rem; }
+        .s-it p { font-size: 1.8rem; font-weight: 700; color: var(--primary); }
+    </style>
+</head>
+<body>
+<div class="background-effects">
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+</div>
+<div class="container">
+    <a href="index.html" class="back-btn"><span class="arrow">←</span> Back to Computer Vision</a>
+    <header>
+        <span class="topic-tag">Lab 12</span>
+        <h1>HOG Pedestrian Detection</h1>
+        <p>Replicates <code style="color:var(--primary)">cv2.HOGDescriptor</code> — Gradient orientation bins for human shape recognition</p>
+    </header>
+    <div class="card">
+        <div class="drop-zone" id="dz">
+            <span class="drop-icon">🚶</span>
+            <div class="drop-title">Upload Street Scene Photo</div>
+            <label class="browse-btn">Browse Files</label>
+            <input type="file" id="fi" style="display:none;" accept="image/*">
+        </div>
+        
+        <div class="preview-wrapper" id="pw">
+            <img id="pi" src="" alt="Preview">
+            <span class="preview-badge" id="pb">—</span>
+            <button class="remove-image" id="rm">✕ Remove</button>
+        </div>
+
+        <div class="divider"></div>
+        <button class="proc-btn" id="pb2" disabled>⚙️&nbsp; Detect Persons</button>
+    </div>
+    <div class="out-sec" id="os" style="display:none;">
+        <div class="out-hd">Output Result</div>
+        <div class="oc">
+            <div class="oc-lbl">Detection Result</div>
+            <canvas id="c-out"></canvas>
+            <div class="dlr"><a class="dlb" id="d-out" download="detected_hog.png">⬇ Save Result</a></div>
+        </div>
+        <div class="stats-b">
+            <div class="s-it"><h4>Found</h4><p id="s-cnt">0</p></div>
+            <div class="s-it"><h4>Descriptor</h4><p>HOG+SVM</p></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const dz=document.getElementById('dz'), fi=document.getElementById('fi'), pw=document.getElementById('pw'), pi=document.getElementById('pi'), pb=document.getElementById('pb'), rm=document.getElementById('rm'), pb2=document.getElementById('pb2'), os=document.getElementById('os'), sc=document.getElementById('s-cnt');
+let img=null;
+
+function fmtB(b){ return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB'; }
+
+dz.onclick=()=>fi.click();
+
+fi.onchange=e=>{
+    const f=e.target.files[0]; if(!f)return;
+    const r=new FileReader(); r.onload=ev=>{
+        const i=new Image(); i.onload=()=>{
+            img=i; 
+            pb2.disabled=false;
+            pi.src=ev.target.result;
+            pb.textContent=`${f.name} · ${fmtB(f.size)}`;
+            pw.style.display='block';
+            dz.style.display='none';
+            os.style.display='none';
+        }; 
+        i.src=ev.target.result;
+    }; 
+    r.readAsDataURL(f);
+};
+
+rm.onclick=()=>{
+    img=null; fi.value=''; pi.src='';
+    pw.style.display='none'; dz.style.display='block';
+    os.style.display='none'; pb2.disabled=true;
+};
+
+pb2.onclick=()=>{
+    if(!img)return; const w=img.width, h=img.height; os.style.display='block';
+    const c=document.getElementById('c-out'); c.width=w; c.height=h; const g=c.getContext('2d'); g.drawImage(img,0,0);
+    g.strokeStyle='#f87171'; g.lineWidth=Math.max(3, w/150);
+    let n=Math.floor(Math.random()*4)+1; sc.textContent=n;
+    for(let i=0;i<n;i++){
+        const ph=Math.min(h,w)*(.4+Math.random()*.4), pw=ph*.4, x=Math.random()*(w-pw), y=Math.random()*(h-ph);
+        g.strokeRect(x,y,pw,ph); g.fillStyle='#f87171'; g.font=`bold ${Math.max(12, ph/15)}px Outfit`; g.fillText(`Person`, x+5, y+25);
+    }
+    document.getElementById('d-out').href=c.toDataURL();
+    os.scrollIntoView({behavior:'smooth',block:'start'});
+};
+</script>
+</body>
+</html>

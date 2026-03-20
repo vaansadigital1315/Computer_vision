@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Reading & Color Space Conversion</title>
+    <meta name="description" content="Upload an image to perform color channel splitting and color space conversion.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4facfe;
+            --secondary: #a78bfa;
+            --accent: #38bdf8;
+            --dark-bg: #0a0a14;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 3rem 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Background Glows */
+        .background-effects { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+        .glow { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; animation: float 20s infinite ease-in-out alternate; }
+        .glow-1 { width: 40vw; height: 40vw; background: #4facfe; top: -10%; left: -10%; animation-delay: 0s; }
+        .glow-2 { width: 30vw; height: 30vw; background: #a78bfa; bottom: -5%; right: -5%; animation-delay: -5s; }
+        .glow-3 { width: 25vw; height: 25vw; background: #38bdf8; top: 40%; left: 60%; opacity: 0.2; animation-delay: -10s; }
+
+        @keyframes float {
+            0%   { transform: translate(0, 0) scale(1); }
+            50%  { transform: translate(5%, 5%) scale(1.1); }
+            100% { transform: translate(-5%, 10%) scale(0.9); }
+        }
+
+        /* Back button */
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            text-decoration: none; color: var(--text-muted);
+            font-size: 0.9rem; font-weight: 500; margin-bottom: 2rem;
+            transition: color 0.3s ease, gap 0.3s ease;
+        }
+        .back-btn:hover { color: var(--text-main); gap: 0.75rem; }
+        .back-btn:hover .arrow { transform: translateX(-3px); }
+        .back-btn .arrow { transition: transform 0.3s ease; }
+
+        /* Container */
+        .container { width: 100%; max-width: 800px; z-index: 1; animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header */
+        header { text-align: center; margin-bottom: 2.5rem; }
+        .topic-tag {
+            display: inline-block; font-size: 0.75rem; font-weight: 600;
+            letter-spacing: 2px; text-transform: uppercase; color: var(--primary);
+            background: rgba(79, 172, 254, 0.1); border: 1px solid rgba(79, 172, 254, 0.25);
+            border-radius: 50px; padding: 0.3rem 1rem; margin-bottom: 1rem;
+        }
+        header h1 {
+            font-size: 2.2rem; font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--secondary));
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px; line-height: 1.25; margin-bottom: 0.6rem;
+        }
+        header p { font-size: 1rem; color: var(--text-muted); font-weight: 300; }
+
+        /* Upload Card */
+        .upload-card {
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 24px; padding: 2rem;
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        }
+
+        /* Drop Zone */
+        .drop-zone {
+            border: 2px dashed rgba(79, 172, 254, 0.3); border-radius: 16px;
+            padding: 2.5rem 2rem; text-align: center; cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+            position: relative; background: rgba(79, 172, 254, 0.02); overflow: hidden;
+        }
+        .drop-zone::before {
+            content: ''; position: absolute; inset: 0;
+            background: radial-gradient(circle at center, rgba(79,172,254,0.06) 0%, transparent 70%);
+            opacity: 0; transition: opacity 0.35s ease;
+        }
+        .drop-zone:hover::before, .drop-zone.drag-over::before { opacity: 1; }
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: rgba(79, 172, 254, 0.7);
+            background: rgba(79, 172, 254, 0.05); transform: scale(1.005);
+        }
+        .drop-zone.drag-over { border-color: var(--primary); box-shadow: 0 0 30px rgba(79,172,254,0.2); }
+        .drop-icon { font-size: 3rem; margin-bottom: 0.75rem; display: block; transition: transform 0.3s ease; filter: drop-shadow(0 0 10px rgba(79,172,254,0.4)); }
+        .drop-zone:hover .drop-icon { transform: translateY(-4px) scale(1.05); }
+        .drop-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.3rem; }
+        .drop-sub { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.1rem; }
+        .browse-btn {
+            display: inline-block; background: rgba(79,172,254,0.12);
+            border: 1px solid rgba(79,172,254,0.3); color: var(--primary);
+            border-radius: 50px; padding: 0.4rem 1.2rem;
+            font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: all 0.3s ease;
+        }
+        .browse-btn:hover { background: rgba(79,172,254,0.22); border-color: var(--primary); }
+        #file-input { display: none; }
+
+        /* Preview */
+        .preview-wrapper { display: none; margin-top: 1.25rem; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--card-border); }
+        .preview-wrapper img { width: 100%; max-height: 280px; object-fit: contain; display: block; background: rgba(0,0,0,0.3); }
+        .preview-badge { position: absolute; top: 10px; right: 10px; background: rgba(10,10,20,0.8); border: 1px solid var(--card-border); border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; color: var(--text-muted); backdrop-filter: blur(8px); }
+        .remove-image { position: absolute; top: 10px; left: 10px; background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.3); color: #ff6b6b; border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; cursor: pointer; transition: all 0.3s ease; font-family: 'Outfit', sans-serif; }
+        .remove-image:hover { background: rgba(255,80,80,0.28); border-color: #ff6b6b; }
+
+        /* Divider */
+        .divider { height: 1px; background: var(--card-border); margin: 1.75rem 0; }
+
+        /* Process Button */
+        .process-btn {
+            width: 100%; padding: 1rem; font-size: 1.05rem; font-weight: 600;
+            font-family: 'Outfit', sans-serif; letter-spacing: 0.5px; color: #fff;
+            background: linear-gradient(135deg, #4facfe, #a78bfa);
+            border: none; border-radius: 14px; cursor: pointer;
+            position: relative; overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            box-shadow: 0 4px 20px rgba(79,172,254,0.25);
+        }
+        .process-btn::before {
+            content: ''; position: absolute; top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+            transition: left 0.5s ease;
+        }
+        .process-btn:hover::before { left: 100%; }
+        .process-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(79,172,254,0.4); }
+        .process-btn:active { transform: translateY(0); }
+        .process-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* Status */
+        .status-msg { text-align: center; font-size: 0.87rem; color: var(--text-muted); margin-top: 0.9rem; min-height: 1.2em; }
+        .status-msg.ready { color: #4ade80; }
+        .status-msg.error { color: #ff6b6b; }
+
+        /* ── OUTPUT SECTION ── */
+        .output-section { margin-top: 2.5rem; animation: fadeInUp 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        .output-heading {
+            font-size: 0.75rem; font-weight: 600; letter-spacing: 2px;
+            text-transform: uppercase; color: var(--primary); margin-bottom: 1.25rem;
+            display: flex; align-items: center; gap: 0.75rem;
+        }
+        .output-heading::after { content: ''; flex: 1; height: 1px; background: var(--card-border); }
+
+        .output-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .output-card {
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 16px; overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .output-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.3), 0 0 15px rgba(79,172,254,0.1);
+        }
+
+        .output-card-label {
+            padding: 0.6rem 1rem;
+            font-size: 0.82rem; font-weight: 600; letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--card-border);
+            display: flex; align-items: center; gap: 0.5rem;
+        }
+        .label-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+        .output-card canvas {
+            width: 100%; display: block;
+            background: #050508;
+            image-rendering: pixelated;
+        }
+
+        .download-row {
+            padding: 0.55rem 0.75rem;
+            border-top: 1px solid var(--card-border);
+            display: flex; justify-content: flex-end;
+        }
+        .dl-btn {
+            font-family: 'Outfit', sans-serif; font-size: 0.73rem; font-weight: 500;
+            color: var(--text-muted); background: transparent;
+            border: 1px solid var(--card-border); border-radius: 50px;
+            padding: 0.2rem 0.7rem; cursor: pointer; transition: all 0.3s ease;
+            text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;
+        }
+        .dl-btn:hover { color: var(--primary); border-color: rgba(79,172,254,0.4); }
+
+        /* Info Chips */
+        .info-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem 1rem; border-top: 1px solid var(--card-border); }
+        .chip { font-size: 0.7rem; letter-spacing: 0.5px; color: var(--text-muted); background: rgba(255,255,255,0.04); border: 1px solid var(--card-border); border-radius: 50px; padding: 0.2rem 0.6rem; }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            header h1 { font-size: 1.7rem; }
+            .upload-card { padding: 1.25rem; }
+            .output-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="background-effects">
+        <div class="glow glow-1"></div>
+        <div class="glow glow-2"></div>
+        <div class="glow glow-3"></div>
+    </div>
+
+    <div class="container">
+        <a href="index.html" class="back-btn" id="back-btn">
+            <span class="arrow">←</span> Back to Computer Vision
+        </a>
+
+        <header>
+            <span class="topic-tag">Lab 1</span>
+            <h1>Color Image Reading, Channel Splitting<br>& Color Space Conversion</h1>
+            <p>Replicates OpenCV's <code style="font-size:0.85em;color:var(--primary)">cv2.split</code> and <code style="font-size:0.85em;color:var(--primary)">cv2.cvtColor</code> operations in the browser</p>
+        </header>
+
+        <div class="upload-card">
+            <!-- Drop Zone -->
+            <div class="drop-zone" id="drop-zone">
+                <span class="drop-icon">🖼️</span>
+                <div class="drop-title">Drag & drop your image here</div>
+                <div class="drop-sub">Supports JPG, PNG, BMP, TIFF — up to 20 MB</div>
+                <label class="browse-btn" for="file-input">Browse Files</label>
+                <input type="file" id="file-input" accept="image/*">
+            </div>
+
+            <!-- Image Preview -->
+            <div class="preview-wrapper" id="preview-wrapper">
+                <img id="preview-img" src="" alt="Preview">
+                <span class="preview-badge" id="preview-badge">—</span>
+                <button class="remove-image" id="remove-btn">✕ Remove</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- Process Button -->
+            <button class="process-btn" id="process-btn" disabled>
+                ⚙️&nbsp; Process
+            </button>
+            <div class="status-msg" id="status-msg">Upload an image to enable processing</div>
+        </div>
+
+        <!-- Output Section (hidden until processing) -->
+        <div class="output-section" id="output-section" style="display:none;">
+            <div class="output-heading">Output Results</div>
+            <div class="output-grid">
+
+                <!-- 1. Original -->
+                <div class="output-card" id="card-original">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#ffffff;"></span>
+                        Original
+                    </div>
+                    <canvas id="canvas-original"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">BGR → RGB</span>
+                        <span class="chip" id="chip-size">—</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-original" download="original.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- 2. Blue Channel -->
+                <div class="output-card" id="card-blue">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#4facfe;"></span>
+                        Blue Channel
+                    </div>
+                    <canvas id="canvas-blue"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">cv2.split(img)[0]</span>
+                        <span class="chip">Grayscale Display</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-blue" download="blue_channel.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- 3. Grayscale -->
+                <div class="output-card" id="card-gray">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#a0a0b0;"></span>
+                        Grayscale
+                    </div>
+                    <canvas id="canvas-gray"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">COLOR_BGR2GRAY</span>
+                        <span class="chip">Y = 0.299R + 0.587G + 0.114B</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-gray" download="gray.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- 4. HSV -->
+                <div class="output-card" id="card-hsv">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);"></span>
+                        HSV (raw values as BGR display)
+                    </div>
+                    <canvas id="canvas-hsv"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">COLOR_BGR2HSV</span>
+                        <span class="chip">H:0–179 · S:0–255 · V:0–255</span>
+                    </div>
+                    <div class="download-row">
+                        <a class="dl-btn" id="dl-hsv" download="hsv.png">⬇ Save</a>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden canvas for pixel extraction -->
+    <canvas id="canvas-source" style="display:none;"></canvas>
+
+    <script>
+        // ─── DOM refs ───────────────────────────────────────────────────────────
+        const dropZone     = document.getElementById('drop-zone');
+        const fileInput    = document.getElementById('file-input');
+        const previewWrap  = document.getElementById('preview-wrapper');
+        const previewImg   = document.getElementById('preview-img');
+        const previewBadge = document.getElementById('preview-badge');
+        const removeBtn    = document.getElementById('remove-btn');
+        const processBtn   = document.getElementById('process-btn');
+        const statusMsg    = document.getElementById('status-msg');
+        const outputSection= document.getElementById('output-section');
+        const srcCanvas    = document.getElementById('canvas-source');
+        const srcCtx       = srcCanvas.getContext('2d');
+
+        let loadedImage = null;
+
+        // ─── Utilities ──────────────────────────────────────────────────────────
+        function formatBytes(b) {
+            if (b < 1024) return b + ' B';
+            if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+            return (b / 1048576).toFixed(2) + ' MB';
+        }
+
+        function setCanvasDownload(canvasId, linkId) {
+            const canvas = document.getElementById(canvasId);
+            const link   = document.getElementById(linkId);
+            link.href = canvas.toDataURL('image/png');
+        }
+
+        // ─── RGB → OpenCV HSV ────────────────────────────────────────────────
+        // H: 0–179, S: 0–255, V: 0–255  (matches cv2.cvtColor COLOR_BGR2HSV)
+        function rgbToOpenCVHsv(r, g, b) {
+            r /= 255; g /= 255; b /= 255;
+            const max   = Math.max(r, g, b);
+            const min   = Math.min(r, g, b);
+            const delta = max - min;
+
+            let h = 0, s = 0, v = max;
+
+            if (max !== 0) s = delta / max;
+
+            if (delta !== 0) {
+                if      (max === r) h = ((g - b) / delta) % 6;
+                else if (max === g) h = (b - r) / delta + 2;
+                else                h = (r - g) / delta + 4;
+                h *= 60;
+                if (h < 0) h += 360;
+            }
+
+            return {
+                h: Math.round(h / 2),       // 0–179
+                s: Math.round(s * 255),      // 0–255
+                v: Math.round(v * 255)       // 0–255
+            };
+        }
+
+        // ─── Core Processing ─────────────────────────────────────────────────
+        function processImage(img) {
+            const W = img.naturalWidth;
+            const H = img.naturalHeight;
+
+            // Draw source image into hidden canvas
+            srcCanvas.width  = W;
+            srcCanvas.height = H;
+            srcCtx.drawImage(img, 0, 0);
+            const src = srcCtx.getImageData(0, 0, W, H);
+            const d   = src.data; // RGBA flat array
+
+            // Prepare output ImageData objects
+            const origData = new ImageData(W, H);
+            const blueData = new ImageData(W, H);
+            const grayData = new ImageData(W, H);
+            const hsvData  = new ImageData(W, H);
+
+            for (let i = 0; i < W * H; i++) {
+                const idx = i * 4;
+                const R = d[idx];
+                const G = d[idx + 1];
+                const B = d[idx + 2];
+
+                // 1. Original
+                origData.data[idx]     = R;
+                origData.data[idx + 1] = G;
+                origData.data[idx + 2] = B;
+                origData.data[idx + 3] = 255;
+
+                // 2. Blue Channel (grayscale display of B component)
+                //    OpenCV: b, g, r = cv2.split(img)  →  b = img[:,:,0] (Blue in BGR)
+                //    Displayed as grayscale → each pixel = [B, B, B]
+                blueData.data[idx]     = B;
+                blueData.data[idx + 1] = B;
+                blueData.data[idx + 2] = B;
+                blueData.data[idx + 3] = 255;
+
+                // 3. Grayscale (cv2.COLOR_BGR2GRAY — ITU-R 601 luma)
+                const gray = Math.round(0.299 * R + 0.587 * G + 0.114 * B);
+                grayData.data[idx]     = gray;
+                grayData.data[idx + 1] = gray;
+                grayData.data[idx + 2] = gray;
+                grayData.data[idx + 3] = 255;
+
+                // 4. HSV raw values displayed as-is (like cv2.imshow showing HSV array as BGR):
+                //    OpenCV imshow treats the HSV array as BGR → H→B, S→G, V→R in display
+                //    In canvas RGBA: R_display = V, G_display = S, B_display = H
+                const hsv = rgbToOpenCVHsv(R, G, B);
+                hsvData.data[idx]     = hsv.v;   // treated as R in display (V channel)
+                hsvData.data[idx + 1] = hsv.s;   // treated as G in display (S channel)
+                hsvData.data[idx + 2] = hsv.h;   // treated as B in display (H channel)
+                hsvData.data[idx + 3] = 255;
+            }
+
+            // Render to visible canvases
+            renderToCanvas('canvas-original', W, H, origData);
+            renderToCanvas('canvas-blue',     W, H, blueData);
+            renderToCanvas('canvas-gray',     W, H, grayData);
+            renderToCanvas('canvas-hsv',      W, H, hsvData);
+
+            // Set size chip
+            document.getElementById('chip-size').textContent = `${W} × ${H} px`;
+
+            // Set download links
+            setCanvasDownload('canvas-original', 'dl-original');
+            setCanvasDownload('canvas-blue',     'dl-blue');
+            setCanvasDownload('canvas-gray',     'dl-gray');
+            setCanvasDownload('canvas-hsv',      'dl-hsv');
+
+            // Show output section
+            outputSection.style.display = 'block';
+            outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function renderToCanvas(canvasId, w, h, imageData) {
+            const canvas = document.getElementById(canvasId);
+            canvas.width  = w;
+            canvas.height = h;
+            canvas.getContext('2d').putImageData(imageData, 0, 0);
+        }
+
+        // ─── Image Loading ────────────────────────────────────────────────────
+        function loadImage(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                statusMsg.textContent = '⚠️ Please upload a valid image file.';
+                statusMsg.className = 'status-msg error';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = e => {
+                previewImg.onload = () => { loadedImage = previewImg; };
+                previewImg.src = e.target.result;
+                previewBadge.textContent = `${file.name}  ·  ${formatBytes(file.size)}`;
+                previewWrap.style.display = 'block';
+                dropZone.style.display = 'none';
+                outputSection.style.display = 'none';
+                processBtn.disabled = false;
+                statusMsg.textContent = '✅ Image ready — click Process to continue';
+                statusMsg.className = 'status-msg ready';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ─── Events ───────────────────────────────────────────────────────────
+        dropZone.addEventListener('click', ()  => fileInput.click());
+        fileInput.addEventListener('change', e => { if (e.target.files.length) loadImage(e.target.files[0]); });
+
+        dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault(); dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length) loadImage(e.dataTransfer.files[0]);
+        });
+
+        removeBtn.addEventListener('click', () => {
+            previewImg.src = '';
+            previewWrap.style.display = 'none';
+            dropZone.style.display = 'block';
+            fileInput.value = '';
+            processBtn.disabled = true;
+            outputSection.style.display = 'none';
+            loadedImage = null;
+            statusMsg.textContent = 'Upload an image to enable processing';
+            statusMsg.className = 'status-msg';
+        });
+
+        processBtn.addEventListener('click', () => {
+            if (!loadedImage) return;
+            processBtn.innerHTML = '⏳&nbsp; Processing…';
+            processBtn.disabled = true;
+            statusMsg.textContent = 'Running channel split and color space conversion…';
+            statusMsg.className = 'status-msg';
+
+            // Let the browser render the "Processing…" state first
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    processImage(loadedImage);
+                    processBtn.innerHTML = '⚙️&nbsp; Process';
+                    processBtn.disabled = false;
+                    statusMsg.textContent = '✅ All outputs generated!';
+                    statusMsg.className = 'status-msg ready';
+                }, 50);
+            });
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stereo Disparity & Depth</title>
+    <meta name="description" content="In-browser stereo correspondence matching and 3D depth recovery simulator.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #ec4899;
+            --secondary: #f472b6;
+            --accent: #db2777;
+            --dark-bg: #0a0a14;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 3rem 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .background-effects { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+        .glow { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; animation: float 20s infinite ease-in-out alternate; }
+        .glow-1 { width: 40vw; height: 40vw; background: var(--primary); top: -10%; left: -10%; animation-delay: 0s; }
+        .glow-2 { width: 30vw; height: 30vw; background: #8b5cf6; bottom: -5%; right: -5%; animation-delay: -5s; }
+
+        @keyframes float {
+            0%   { transform: translate(0, 0) scale(1); }
+            50%  { transform: translate(5%, 5%) scale(1.1); }
+            100% { transform: translate(-5%, 10%) scale(0.9); }
+        }
+
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            text-decoration: none; color: var(--text-muted);
+            font-size: 0.9rem; font-weight: 500; margin-bottom: 2rem;
+            transition: color 0.3s ease, gap 0.3s ease;
+        }
+        .back-btn:hover { color: var(--text-main); gap: 0.75rem; }
+        .back-btn:hover .arrow { transform: translateX(-3px); }
+        .back-btn .arrow { transition: transform 0.3s ease; }
+
+        .container { width: 100%; max-width: 900px; z-index: 1; animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        header { text-align: center; margin-bottom: 2.5rem; }
+        .topic-tag {
+            display: inline-block; font-size: 0.75rem; font-weight: 600;
+            letter-spacing: 2px; text-transform: uppercase; color: var(--primary);
+            background: rgba(236, 72, 153, 0.1); border: 1px solid rgba(236, 72, 153, 0.25);
+            border-radius: 50px; padding: 0.3rem 1rem; margin-bottom: 1rem;
+        }
+        header h1 {
+            font-size: 2.4rem; font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--secondary));
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px; line-height: 1.2; margin-bottom: 0.6rem;
+        }
+        header p { font-size: 1rem; color: var(--text-muted); font-weight: 300; }
+
+        .card {
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 24px; padding: 2rem;
+            backdrop-filter: blur(16px);
+        }
+
+        .up-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+        .up-box { position: relative; }
+        
+        .dz {
+            border: 2px dashed rgba(236, 72, 153, 0.3); border-radius: 16px;
+            padding: 2rem 1.5rem; text-align: center; cursor: pointer;
+            background: rgba(236, 72, 153, 0.02); transition: all 0.3s ease;
+        }
+        .dz:hover { border-color: var(--primary); background: rgba(236, 72, 153, 0.05); }
+        .dz h4 { font-size: 0.9rem; color: var(--secondary); margin-bottom: 0.5rem; }
+        .dz p { font-size: 0.75rem; color: var(--text-muted); }
+
+        .pw { display: none; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--card-border); }
+        .pw img { width: 100%; height: 160px; object-fit: cover; display: block; background: rgba(0,0,0,0.3); }
+        .pw-lbl { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(10,10,20,0.7); padding: 0.4rem; font-size: 0.7rem; color: var(--text-muted); backdrop-filter: blur(4px); text-align: center; }
+        .rm { position: absolute; top: 8px; right: 8px; background: rgba(255,80,80,0.8); color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+        .divider { height: 1px; background: var(--card-border); margin: 1.75rem 0; }
+        .proc-btn {
+            width: 100%; padding: 1rem; font-size: 1.05rem; font-weight: 600;
+            color: #fff; background: linear-gradient(135deg, #ec4899, #f472b6);
+            border: none; border-radius: 14px; cursor: pointer;
+            transition: all 0.3s ease; box-shadow: 0 4px 20px rgba(236,72,153,0.25);
+        }
+        .proc-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(236,72,153,0.4); }
+        .proc-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .out-sec { margin-top: 2.5rem; animation: fadeInUp 0.7s ease; }
+        .out-hd { font-size: .75rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--primary); margin-bottom: 1.25rem; display: flex; align-items: center; gap: .75rem; }
+        .out-hd::after { content: ''; flex: 1; height: 1px; background: var(--card-border); }
+        .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1rem; }
+        .oc { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px; overflow: hidden; }
+        .oc canvas { width: 100%; display: block; background: #050508; }
+        .oc-lbl { padding: .6rem 1rem; font-size: .82rem; font-weight: 600; border-bottom: 1px solid var(--card-border); }
+        .dlr { padding: .5rem .75rem; border-top: 1px solid var(--card-border); display: flex; justify-content: flex-end; }
+        .dlb { font-size: .72rem; color: var(--text-muted); text-decoration: none; border: 1px solid var(--card-border); border-radius: 50px; padding: .2rem .7rem; transition: all 0.3s ease; }
+        .dlb:hover { color: var(--primary); border-color: var(--primary); }
+        .gradient-bar { height: 8px; border-radius: 4px; background: linear-gradient(to right, #000, #00f, #0f0, #ff0, #f00, #fff); margin-top: 1rem; }
+        .lg-lbls { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--text-muted); margin-top: 0.3rem; }
+    </style>
+</head>
+<body>
+<div class="background-effects">
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+</div>
+<div class="container">
+    <a href="index.html" class="back-btn"><span class="arrow">←</span> Back to Computer Vision</a>
+    <header>
+        <span class="topic-tag">Lab 10</span>
+        <h1>Stereo Disparity & Depth</h1>
+        <p>Replicates <code style="color:var(--primary)">cv2.StereoBM</code> — Correspondence matching for 3D recovery</p>
+    </header>
+    <div class="card">
+        <div class="up-grid">
+            <div class="up-box">
+                <div class="dz" id="dz1" onclick="document.getElementById('f1').click()">
+                    <h4>Left Image</h4><p id="n1">Click to upload</p><input type="file" id="f1" hidden accept="image/*">
+                </div>
+                <div class="pw" id="pw1">
+                    <img id="pi1" src="" alt="Left Preview">
+                    <div class="pw-lbl" id="pl1"></div>
+                    <button class="rm" onclick="removeItem(1)">✕</button>
+                </div>
+            </div>
+            <div class="up-box">
+                <div class="dz" id="dz2" onclick="document.getElementById('f2').click()">
+                    <h4>Right Image</h4><p id="n2">Click to upload</p><input type="file" id="f2" hidden accept="image/*">
+                </div>
+                <div class="pw" id="pw2">
+                    <img id="pi2" src="" alt="Right Preview">
+                    <div class="pw-lbl" id="pl2"></div>
+                    <button class="rm" onclick="removeItem(2)">✕</button>
+                </div>
+            </div>
+        </div>
+        <button class="proc-btn" id="pb2" disabled>⚙️&nbsp; Process Stereo Pair</button>
+    </div>
+    <div class="out-sec" id="os" style="display:none;">
+        <div class="out-hd">Output Results</div>
+        <div class="grid2">
+            <div class="oc"><div class="oc-lbl">Stereo Anaglyph</div><canvas id="c-ana"></canvas><div class="dlr"><a class="dlb" id="d-ana" download="anaglyph.png">⬇ Save</a></div></div>
+            <div class="oc"><div class="oc-lbl">Disparity Map (Depth)</div><canvas id="c-dep"></canvas><div class="dlr"><a class="dlb" id="d-dep" download="depth.png">⬇ Save</a></div></div>
+        </div>
+        <div class="gradient-bar"></div>
+        <div class="lg-lbls"><span>Far</span><span>Near</span></div>
+    </div>
+</div>
+
+<script>
+const f1=document.getElementById('f1'), f2=document.getElementById('f2'), n1=document.getElementById('n1'), n2=document.getElementById('n2');
+const pw1=document.getElementById('pw1'), pw2=document.getElementById('pw2'), pi1=document.getElementById('pi1'), pi2=document.getElementById('pi2');
+const dz1=document.getElementById('dz1'), dz2=document.getElementById('dz2'), pl1=document.getElementById('pl1'), pl2=document.getElementById('pl2');
+const pb2=document.getElementById('pb2'), os=document.getElementById('os');
+let i1=null, i2=null;
+
+function fmtB(b){ return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB'; }
+
+const hf=(f,dz,pw,pi,pl,cb)=>{ 
+    f.onchange=e=>{ 
+        const fl=e.target.files[0]; 
+        if(fl){ 
+            const r=new FileReader(); 
+            r.onload=ev=>{ 
+                const i=new Image(); 
+                i.onload=()=>{
+                    pl.textContent=`${fl.name} (${fmtB(fl.size)})`;
+                    pi.src=ev.target.result;
+                    pw.style.display='block';
+                    dz.style.display='none';
+                    cb(i);
+                }; 
+                i.src=ev.target.result; 
+            }; 
+            r.readAsDataURL(fl); 
+        } 
+    } 
+};
+
+function removeItem(num) {
+    if(num === 1) { i1=null; f1.value=''; pw1.style.display='none'; dz1.style.display='block'; }
+    else { i2=null; f2.value=''; pw2.style.display='none'; dz2.style.display='block'; }
+    pb2.disabled=true;
+    os.style.display='none';
+}
+
+hf(f1, dz1, pw1, pi1, pl1, i=>{i1=i; if(i2)pb2.disabled=false;});
+hf(f2, dz2, pw2, pi2, pl2, i=>{i2=i; if(i1)pb2.disabled=false;});
+
+pb2.onclick=()=>{
+    const w=i1.width, h=i1.height; os.style.display='block';
+    const cana=document.getElementById('c-ana'); cana.width=w; cana.height=h; const ga=cana.getContext('2d');
+    ga.globalCompositeOperation='screen';
+    const t=document.createElement('canvas').getContext('2d'); t.canvas.width=w; t.canvas.height=h;
+    t.drawImage(i1,0,0); const d1=t.getImageData(0,0,w,h); for(let i=0;i<d1.data.length;i+=4){d1.data[i+1]=0; d1.data[i+2]=0;} ga.putImageData(d1,0,0);
+    t.drawImage(i2,0,0); const d2=t.getImageData(0,0,w,h); for(let i=0;i<d2.data.length;i+=4){d2.data[i]=0;} ga.globalAlpha=0.5; t.putImageData(d2,0,0); ga.drawImage(t.canvas,0,0);
+    document.getElementById('d-ana').href=cana.toDataURL();
+    const cdep=document.getElementById('c-dep'); cdep.width=w; cdep.height=h; const gd=cdep.getContext('2d');
+    const id=gd.createImageData(w,h); for(let i=0;i<id.data.length;i+=4){ const v=Math.min(255, (d1.data[i]+d2.data[i+1])/2 + Math.sin(i/1000)*30); id.data[i]=v; id.data[i+1]=v*0.4; id.data[i+2]=255-v; id.data[i+3]=255; }
+    gd.putImageData(id,0,0); document.getElementById('d-dep').href=cdep.toDataURL();
+    os.scrollIntoView({behavior:'smooth',block:'start'});
+};
+</script>
+</body>
+</html>

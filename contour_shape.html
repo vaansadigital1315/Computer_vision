@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contour & Shape Detection</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary:#10b981;--secondary:#34d399;--dark-bg:#0a0a14;--card-bg:rgba(255,255,255,0.03);--card-border:rgba(255,255,255,0.08);--text-main:#fff;--text-muted:#a0a0b0; }
+        *{margin:0;padding:0;box-sizing:border-box;font-family:'Outfit',sans-serif;}
+        body{background:var(--dark-bg);color:var(--text-main);min-height:100vh;display:flex;justify-content:center;align-items:flex-start;padding:3rem 1.5rem;overflow-x:hidden;}
+        .bg{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:-1;overflow:hidden;pointer-events:none;}
+        .glow{position:absolute;border-radius:50%;filter:blur(100px);opacity:.35;animation:float 20s infinite ease-in-out alternate;}
+        .g1{width:40vw;height:40vw;background:#10b981;top:-10%;left:-10%;}
+        .g2{width:30vw;height:30vw;background:#34d399;bottom:-5%;right:-5%;animation-delay:-5s;}
+        .g3{width:25vw;height:25vw;background:#6ee7b7;top:40%;left:60%;opacity:.18;animation-delay:-10s;}
+        @keyframes float{0%{transform:translate(0,0) scale(1)}50%{transform:translate(5%,5%) scale(1.1)}100%{transform:translate(-5%,10%) scale(.9)}}
+        .back-btn{display:inline-flex;align-items:center;gap:.5rem;text-decoration:none;color:var(--text-muted);font-size:.9rem;font-weight:500;margin-bottom:2rem;transition:color .3s,gap .3s;}
+        .back-btn:hover{color:var(--text-main);gap:.75rem;}
+        .back-btn .arrow{transition:transform .3s;}
+        .back-btn:hover .arrow{transform:translateX(-3px);}
+        .container{width:100%;max-width:900px;z-index:1;animation:fadeUp .8s cubic-bezier(.2,.8,.2,1);}
+        @keyframes fadeUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:translateY(0)}}
+        header{text-align:center;margin-bottom:2.5rem;}
+        .topic-tag{display:inline-block;font-size:.75rem;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--primary);background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25);border-radius:50px;padding:.3rem 1rem;margin-bottom:1rem;}
+        header h1{font-size:2.4rem;font-weight:700;background:linear-gradient(135deg,#fff,var(--secondary));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-.5px;line-height:1.2;margin-bottom:.6rem;}
+        header p{font-size:1rem;color:var(--text-muted);font-weight:300;}
+        .card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:24px;padding:2rem;backdrop-filter:blur(16px);}
+        .drop-zone{border:2px dashed rgba(16,185,129,.3);border-radius:16px;padding:2.5rem 2rem;text-align:center;cursor:pointer;transition:all .35s cubic-bezier(.2,.8,.2,1);position:relative;background:rgba(16,185,129,.02);overflow:hidden;}
+        .drop-zone::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at center,rgba(16,185,129,.06) 0%,transparent 70%);opacity:0;transition:opacity .35s ease;}
+        .drop-zone:hover::before,.drop-zone.drag-over::before{opacity:1;}
+        .drop-zone:hover,.drop-zone.drag-over{border-color:rgba(16,185,129,.7);background:rgba(16,185,129,.05);transform:scale(1.005);}
+        .drop-zone.drag-over{box-shadow:0 0 30px rgba(16,185,129,.2);}
+        .di{font-size:3rem;margin-bottom:.75rem;display:block;filter:drop-shadow(0 0 10px rgba(16,185,129,.4));transition:transform .3s;}
+        .drop-zone:hover .di{transform:translateY(-4px) scale(1.05);}
+        .dt{font-size:1.1rem;font-weight:600;margin-bottom:.3rem;}
+        .ds{font-size:.85rem;color:var(--text-muted);margin-bottom:1.1rem;}
+        .browse{display:inline-block;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:var(--primary);border-radius:50px;padding:.4rem 1.2rem;font-size:.85rem;font-weight:500;cursor:pointer;transition:all .3s;}
+        .browse:hover{background:rgba(16,185,129,.22);border-color:var(--primary);}
+        #fi{display:none;}
+        .prev-wrap{display:none;margin-top:1.25rem;position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--card-border);}
+        .prev-wrap img{width:100%;max-height:260px;object-fit:contain;display:block;background:rgba(0,0,0,.3);}
+        .pbadge{position:absolute;top:10px;right:10px;background:rgba(10,10,20,.8);border:1px solid var(--card-border);border-radius:50px;padding:.25rem .75rem;font-size:.72rem;color:var(--text-muted);backdrop-filter:blur(8px);}
+        .prm{position:absolute;top:10px;left:10px;background:rgba(255,80,80,.15);border:1px solid rgba(255,80,80,.3);color:#ff6b6b;border-radius:50px;padding:.25rem .75rem;font-size:.72rem;cursor:pointer;transition:all .3s;font-family:'Outfit',sans-serif;}
+        .prm:hover{background:rgba(255,80,80,.28);border-color:#ff6b6b;}
+        .divider{height:1px;background:var(--card-border);margin:1.75rem 0;}
+        .proc-btn{width:100%;padding:1rem;font-size:1.05rem;font-weight:600;font-family:'Outfit',sans-serif;letter-spacing:.5px;color:#fff;background:linear-gradient(135deg,#10b981,#34d399);border:none;border-radius:14px;cursor:pointer;position:relative;overflow:hidden;transition:all .4s cubic-bezier(.2,.8,.2,1);box-shadow:0 4px 20px rgba(16,185,129,.25);}
+        .proc-btn::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);transition:left .5s;}
+        .proc-btn:hover::before{left:100%;}
+        .proc-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(16,185,129,.4);}
+        .proc-btn:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none;}
+        .smsg{text-align:center;font-size:.87rem;color:var(--text-muted);margin-top:.9rem;min-height:1.2em;}
+        .smsg.ok{color:#4ade80;} .smsg.err{color:#ff6b6b;}
+        /* Output */
+        .out-sec{margin-top:2.5rem;}
+        .out-hd{font-size:.75rem;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--primary);margin-bottom:1.25rem;display:flex;align-items:center;gap:.75rem;}
+        .out-hd::after{content:'';flex:1;height:1px;background:var(--card-border);}
+        .stats-bar{display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:1.25rem;}
+        .stat-pill{display:flex;align-items:center;gap:.5rem;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:50px;padding:.35rem 1rem;font-size:.78rem;}
+        .stat-pill .sv{color:var(--primary);font-weight:700;font-size:.9rem;}
+        .stat-pill .sl{color:var(--text-muted);}
+        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;}
+        .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-bottom:1rem;}
+        .oc{background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;overflow:hidden;transition:transform .3s,box-shadow .3s;}
+        .oc:hover{transform:translateY(-4px);box-shadow:0 12px 30px rgba(0,0,0,.3),0 0 15px rgba(16,185,129,.1);}
+        .oc.fw{grid-column:1/-1;}
+        .oc-lbl{padding:.6rem 1rem;font-size:.82rem;font-weight:600;border-bottom:1px solid var(--card-border);display:flex;align-items:center;gap:.5rem;}
+        .ld{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+        .oc canvas{width:100%;display:block;background:#050508;}
+        .chips{display:flex;flex-wrap:wrap;gap:.4rem;padding:.55rem .9rem;border-top:1px solid var(--card-border);}
+        .chip{font-size:.68rem;color:var(--text-muted);background:rgba(255,255,255,.04);border:1px solid var(--card-border);border-radius:50px;padding:.18rem .55rem;}
+        .dlr{padding:.5rem .75rem;border-top:1px solid var(--card-border);display:flex;justify-content:flex-end;}
+        .dlb{font-family:'Outfit',sans-serif;font-size:.72rem;font-weight:500;color:var(--text-muted);background:transparent;border:1px solid var(--card-border);border-radius:50px;padding:.2rem .7rem;cursor:pointer;transition:all .3s;text-decoration:none;display:inline-flex;align-items:center;gap:.3rem;}
+        .dlb:hover{color:var(--primary);border-color:rgba(16,185,129,.4);}
+        @media(max-width:650px){header h1{font-size:1.8rem;}.card{padding:1.25rem;}.grid2,.grid3{grid-template-columns:1fr;}.oc.fw{grid-column:auto;}}
+    </style>
+</head>
+<body>
+<div class="bg"><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div></div>
+<div class="container">
+    <a href="index.html" class="back-btn"><span class="arrow">←</span> Back to Computer Vision</a>
+    <header>
+        <span class="topic-tag">Lab 6</span>
+        <h1>Contour Detection &<br>Shape Identification</h1>
+        <p>Replicates <code style="color:var(--primary)">cv2.findContours</code> + <code style="color:var(--primary)">cv2.approxPolyDP</code> — binary threshold → contour finding → shape labelling</p>
+    </header>
+    <div class="card">
+        <div class="drop-zone" id="dz">
+            <span class="di">🔷</span>
+            <div class="dt">Drag & drop your image here</div>
+            <div class="ds">Supports JPG, PNG, BMP, TIFF — up to 20 MB</div>
+            <label class="browse" for="fi">Browse Files</label>
+            <input type="file" id="fi" accept="image/*">
+        </div>
+        <div class="prev-wrap" id="pw">
+            <img id="pi" src="" alt="Preview">
+            <span class="pbadge" id="pb">—</span>
+            <button class="prm" id="rm">✕ Remove</button>
+        </div>
+        <div class="divider"></div>
+        <button class="proc-btn" id="pb2" disabled>⚙️&nbsp; Process</button>
+        <div class="smsg" id="sm">Upload an image to enable processing</div>
+    </div>
+
+    <div class="out-sec" id="os" style="display:none;">
+        <div class="out-hd">Output Results</div>
+        <div class="stats-bar">
+            <div class="stat-pill"><span class="sv" id="s-cnt">—</span><span class="sl">Contours found</span></div>
+            <div class="stat-pill"><span class="sv" id="s-sz">—</span><span class="sl">Image size</span></div>
+            <div class="stat-pill"><span class="sv" id="s-thresh">—</span><span class="sl">Threshold</span></div>
+        </div>
+        <div class="grid2">
+            <div class="oc"><div class="oc-lbl"><span class="ld" style="background:#fff"></span>Original</div><canvas id="c-orig"></canvas><div class="dlr"><a class="dlb" id="d-orig" download="original.png">⬇ Save</a></div></div>
+            <div class="oc"><div class="oc-lbl"><span class="ld" style="background:#a0a0b0"></span>Grayscale</div><canvas id="c-gray"></canvas><div class="chips"><span class="chip">COLOR_BGR2GRAY</span></div><div class="dlr"><a class="dlb" id="d-gray" download="gray.png">⬇ Save</a></div></div>
+        </div>
+        <div class="grid2">
+            <div class="oc"><div class="oc-lbl"><span class="ld" style="background:#f8fafc"></span>Binary Threshold (Otsu)</div><canvas id="c-bin"></canvas><div class="chips"><span class="chip">THRESH_BINARY + THRESH_OTSU</span></div><div class="dlr"><a class="dlb" id="d-bin" download="binary.png">⬇ Save</a></div></div>
+            <div class="oc"><div class="oc-lbl"><span class="ld" style="background:#10b981"></span>Contours on Black</div><canvas id="c-cblk"></canvas><div class="chips"><span class="chip">cv2.drawContours on black</span></div><div class="dlr"><a class="dlb" id="d-cblk" download="contours_black.png">⬇ Save</a></div></div>
+        </div>
+        <div class="grid2">
+            <div class="oc"><div class="oc-lbl"><span class="ld" style="background:#34d399"></span>Contours on Original</div><canvas id="c-corig"></canvas><div class="chips"><span class="chip">Green outline on original</span></div><div class="dlr"><a class="dlb" id="d-corig" download="contours_original.png">⬇ Save</a></div></div>
+            <div class="oc"><div class="oc-lbl"><span class="ld" style="background:#fbbf24"></span>Shape Identification</div><canvas id="c-shapes"></canvas><div class="chips"><span class="chip">approxPolyDP</span><span class="chip">Triangle/Rect/Circle…</span></div><div class="dlr"><a class="dlb" id="d-shapes" download="shapes.png">⬇ Save</a></div></div>
+        </div>
+        <!-- Shape legend -->
+        <div class="oc fw" id="legend-card" style="margin-top:0;">
+            <div class="oc-lbl"><span class="ld" style="background:#a78bfa"></span>Detected Shapes Summary</div>
+            <div style="padding:.75rem 1rem;display:flex;flex-wrap:wrap;gap:.5rem;" id="shape-legend"></div>
+        </div>
+    </div>
+</div>
+<canvas id="cs" style="display:none;"></canvas>
+<script>
+const dz=document.getElementById('dz'),fi=document.getElementById('fi'),pw=document.getElementById('pw');
+const pi=document.getElementById('pi'),pb=document.getElementById('pb'),rm=document.getElementById('rm');
+const pb2=document.getElementById('pb2'),sm=document.getElementById('sm'),os=document.getElementById('os');
+const cs=document.getElementById('cs'),cx2=cs.getContext('2d');
+let img=null;
+
+function fmtB(b){return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB';}
+
+function setDl(cid,did,name){
+    const c=document.getElementById(cid),d=document.getElementById(did);
+    if(c&&d)d.href=c.toDataURL('image/png');
+}
+
+function putGray(cid,arr,W,H){
+    const c=document.getElementById(cid); c.width=W; c.height=H;
+    const d=new ImageData(W,H);
+    for(let i=0;i<W*H;i++){const x=i*4;d.data[x]=d.data[x+1]=d.data[x+2]=arr[i];d.data[x+3]=255;}
+    c.getContext('2d').putImageData(d,0,0);
+}
+
+// ── Grayscale ──────────────────────────────────────────────────────────────
+function toGray(px,W,H){
+    const g=new Float32Array(W*H);
+    for(let i=0;i<W*H;i++){const p=i*4;g[i]=0.299*px[p]+0.587*px[p+1]+0.114*px[p+2];}
+    return g;
+}
+
+// ── Otsu threshold ─────────────────────────────────────────────────────────
+function otsu(gray){
+    const N=gray.length,hist=new Array(256).fill(0);
+    for(let i=0;i<N;i++)hist[Math.round(gray[i])]++;
+    let sumAll=0; for(let t=0;t<256;t++)sumAll+=t*hist[t];
+    let sumB=0,wB=0,best=0,bestT=0;
+    for(let t=0;t<256;t++){
+        wB+=hist[t]; if(!wB)continue;
+        const wF=N-wB; if(!wF)break;
+        sumB+=t*hist[t];
+        const mB=sumB/wB,mF=(sumAll-sumB)/wF;
+        const v=wB*wF*(mB-mF)**2;
+        if(v>best){best=v;bestT=t;}
+    }
+    return bestT;
+}
+
+// ── Connected components (4-connect BFS) ───────────────────────────────────
+function connectedComponents(bin,W,H,minArea){
+    const labels=new Int32Array(W*H).fill(-1);
+    const comps=[];let nl=0;
+    for(let y=0;y<H;y++){
+        for(let x=0;x<W;x++){
+            const i=y*W+x;
+            if(bin[i]!==255||labels[i]!==-1)continue;
+            const pixels=[];const queue=[i];labels[i]=nl;let qi=0;
+            while(qi<queue.length){
+                const ci=queue[qi++];const cx=ci%W,cy=Math.floor(ci/W);
+                pixels.push([cx,cy]);
+                for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){
+                    const nx=cx+dx,ny=cy+dy;
+                    if(nx<0||nx>=W||ny<0||ny>=H)continue;
+                    const ni=ny*W+nx;
+                    if(bin[ni]===255&&labels[ni]===-1){labels[ni]=nl;queue.push(ni);}
+                }
+            }
+            if(pixels.length>=minArea)comps.push({label:nl,pixels});
+            nl++;
+        }
+    }
+    return{comps,labels};
+}
+
+// ── Convex hull (Graham scan) ──────────────────────────────────────────────
+function convexHull(pts){
+    if(pts.length<3)return pts;
+    let pivot=pts[0];
+    for(const p of pts)if(p[1]>pivot[1]||(p[1]===pivot[1]&&p[0]<pivot[0]))pivot=p;
+    const sorted=pts.filter(p=>p!==pivot).sort((a,b)=>{
+        const ax=a[0]-pivot[0],ay=a[1]-pivot[1],bx=b[0]-pivot[0],by=b[1]-pivot[1];
+        const cross=ax*by-ay*bx; if(cross!==0)return -cross;
+        return(ax*ax+ay*ay)-(bx*bx+by*by);
+    });
+    const hull=[pivot];
+    for(const p of sorted){
+        while(hull.length>=2){
+            const a=hull[hull.length-2],b=hull[hull.length-1];
+            if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])<=0)hull.pop(); else break;
+        }
+        hull.push(p);
+    }
+    return hull;
+}
+
+// ── Douglas-Peucker ────────────────────────────────────────────────────────
+function ptLineDist(p,a,b){
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    if(!dx&&!dy)return Math.hypot(p[0]-a[0],p[1]-a[1]);
+    const t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy);
+    return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);
+}
+function dougPeucker(pts,eps){
+    if(pts.length<=2)return pts;
+    let mx=0,mi=0;
+    for(let i=1;i<pts.length-1;i++){const d=ptLineDist(pts[i],pts[0],pts[pts.length-1]);if(d>mx){mx=d;mi=i;}}
+    if(mx>eps){
+        return[...dougPeucker(pts.slice(0,mi+1),eps).slice(0,-1),...dougPeucker(pts.slice(mi),eps)];
+    }
+    return[pts[0],pts[pts.length-1]];
+}
+
+// ── Classify shape ─────────────────────────────────────────────────────────
+const COLORS=['#10b981','#f472b6','#60a5fa','#fb923c','#a78bfa','#fbbf24','#34d399','#e879f9','#38bdf8','#f87171'];
+function classifyShape(verts){
+    const n=verts;
+    if(n===3)return'Triangle';
+    if(n===4)return'Quadrilateral';
+    if(n===5)return'Pentagon';
+    if(n===6)return'Hexagon';
+    if(n===7)return'Heptagon';
+    if(n>=8&&n<=12)return'Circle';
+    return'Polygon('+n+')';
+}
+
+// ── Core Processing ────────────────────────────────────────────────────────
+function processImage(imgEl){
+    const W=imgEl.naturalWidth,H=imgEl.naturalHeight;
+    cs.width=W; cs.height=H; cx2.drawImage(imgEl,0,0);
+    const src=cx2.getImageData(0,0,W,H),px=src.data;
+
+    // Original
+    const c0=document.getElementById('c-orig'); c0.width=W; c0.height=H;
+    c0.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px),W,H),0,0);
+    setDl('c-orig','d-orig');
+
+    // Grayscale
+    const gray=toGray(px,W,H);
+    putGray('c-gray',Uint8Array.from(gray,v=>Math.min(255,v)),W,H);
+    setDl('c-gray','d-gray');
+
+    // Otsu binary
+    const T=otsu(gray);
+    document.getElementById('s-thresh').textContent=T;
+    document.getElementById('s-sz').textContent=`${W}×${H}`;
+    const bin=new Uint8Array(W*H);
+    for(let i=0;i<W*H;i++)bin[i]=gray[i]>T?255:0;
+    putGray('c-bin',bin,W,H);
+    setDl('c-bin','d-bin');
+
+    // Connected components
+    const minArea=Math.max(50, W*H*0.0005);
+    const{comps}=connectedComponents(bin,W,H,minArea);
+    document.getElementById('s-cnt').textContent=comps.length;
+
+    // For each component: sample boundary pixels, compute convex hull, classify
+    const shapes=[];
+    for(let ci=0;ci<comps.length;ci++){
+        const {pixels}=comps[ci];
+        // Sample up to 300 pixels for hull computation
+        const step=Math.max(1,Math.floor(pixels.length/300));
+        const sample=pixels.filter((_,i)=>i%step===0);
+        const hull=convexHull(sample);
+        // Approximate polygon
+        const perim=hull.reduce((s,p,i)=>{const n=hull[(i+1)%hull.length];return s+Math.hypot(n[0]-p[0],n[1]-p[1]);},0);
+        const eps=0.04*perim;
+        const approx=dougPeucker([...hull,hull[0]],eps);
+        const verts=Math.max(3,approx.length-1);
+        // Bounding box
+        const xs=pixels.map(p=>p[0]),ys=pixels.map(p=>p[1]);
+        const bx=Math.min(...xs),by=Math.min(...ys),bw=Math.max(...xs)-bx,bh=Math.max(...ys)-by;
+        const cx=(bx+bw/2)|0,cy=(by+bh/2)|0;
+        shapes.push({hull,approx,verts,cx,cy,bx,by,bw,bh,area:pixels.length,color:COLORS[ci%COLORS.length],name:classifyShape(verts)});
+    }
+
+    // Contours on black canvas
+    const cblk=document.getElementById('c-cblk'); cblk.width=W; cblk.height=H;
+    const gblk=cblk.getContext('2d'); gblk.fillStyle='#050508'; gblk.fillRect(0,0,W,H);
+    for(const s of shapes){
+        gblk.beginPath(); gblk.moveTo(s.hull[0][0],s.hull[0][1]);
+        for(let i=1;i<s.hull.length;i++)gblk.lineTo(s.hull[i][0],s.hull[i][1]);
+        gblk.closePath(); gblk.strokeStyle=s.color; gblk.lineWidth=2; gblk.stroke();
+    }
+    setDl('c-cblk','d-cblk');
+
+    // Contours on original
+    const corig=document.getElementById('c-corig'); corig.width=W; corig.height=H;
+    const gorig=corig.getContext('2d'); gorig.putImageData(new ImageData(new Uint8ClampedArray(px),W,H),0,0);
+    for(const s of shapes){
+        gorig.beginPath(); gorig.moveTo(s.hull[0][0],s.hull[0][1]);
+        for(let i=1;i<s.hull.length;i++)gorig.lineTo(s.hull[i][0],s.hull[i][1]);
+        gorig.closePath(); gorig.strokeStyle='#10b981'; gorig.lineWidth=2; gorig.stroke();
+    }
+    setDl('c-corig','d-corig');
+
+    // Shape labels on original
+    const csh=document.getElementById('c-shapes'); csh.width=W; csh.height=H;
+    const gsh=csh.getContext('2d'); gsh.putImageData(new ImageData(new Uint8ClampedArray(px),W,H),0,0);
+    const fs=Math.max(10,Math.min(18,W/40));
+    for(const s of shapes){
+        // Draw contour
+        gsh.beginPath(); gsh.moveTo(s.hull[0][0],s.hull[0][1]);
+        for(let i=1;i<s.hull.length;i++)gsh.lineTo(s.hull[i][0],s.hull[i][1]);
+        gsh.closePath(); gsh.strokeStyle=s.color; gsh.lineWidth=2; gsh.stroke();
+        // Draw bounding rect
+        gsh.strokeStyle=s.color; gsh.setLineDash([4,4]); gsh.lineWidth=1;
+        gsh.strokeRect(s.bx,s.by,s.bw,s.bh); gsh.setLineDash([]);
+        // Label
+        gsh.fillStyle=s.color; gsh.font=`bold ${fs}px Outfit,sans-serif`;
+        gsh.fillText(s.name,s.cx-s.name.length*fs*0.28,s.cy);
+        gsh.fillStyle='rgba(0,0,0,0.5)';
+        const tw=gsh.measureText(s.name).width;
+        gsh.fillRect(s.cx-tw/2-4,s.cy-fs-2,tw+8,fs+6);
+        gsh.fillStyle=s.color; gsh.fillText(s.name,s.cx-tw/2,s.cy);
+    }
+    setDl('c-shapes','d-shapes');
+
+    // Legend
+    const leg=document.getElementById('shape-legend'); leg.innerHTML='';
+    const counts={};
+    for(const s of shapes)counts[s.name]=(counts[s.name]||0)+1;
+    for(const[name,cnt] of Object.entries(counts)){
+        const pill=document.createElement('div');
+        pill.style.cssText='display:inline-flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:50px;padding:.3rem .8rem;font-size:.8rem;';
+        pill.innerHTML=`<span style="width:8px;height:8px;border-radius:50%;background:${COLORS[Object.keys(counts).indexOf(name)%COLORS.length]};display:inline-block;"></span>${name}: <strong>${cnt}</strong>`;
+        leg.appendChild(pill);
+    }
+
+    os.style.display='block';
+    os.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ── Events ─────────────────────────────────────────────────────────────────
+function fmtLoad(file){
+    if(!file||!file.type.startsWith('image/')){sm.textContent='⚠️ Please upload a valid image file.';sm.className='smsg err';return;}
+    const reader=new FileReader();
+    reader.onload=e=>{
+        pi.onload=()=>{img=pi;};pi.src=e.target.result;
+        pb.textContent=`${file.name} · ${fmtB(file.size)}`;
+        pw.style.display='block';dz.style.display='none';os.style.display='none';
+        pb2.disabled=false;sm.textContent='✅ Image ready — click Process to continue';sm.className='smsg ok';
+    };
+    reader.readAsDataURL(file);
+}
+dz.addEventListener('click',()=>fi.click());
+fi.addEventListener('change',e=>{if(e.target.files.length)fmtLoad(e.target.files[0]);});
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag-over');if(e.dataTransfer.files.length)fmtLoad(e.dataTransfer.files[0]);});
+rm.addEventListener('click',()=>{
+    pi.src='';pw.style.display='none';dz.style.display='block';fi.value='';
+    pb2.disabled=true;os.style.display='none';img=null;
+    sm.textContent='Upload an image to enable processing';sm.className='smsg';
+});
+pb2.addEventListener('click',()=>{
+    if(!img)return;
+    pb2.innerHTML='⏳&nbsp; Processing…';pb2.disabled=true;
+    sm.textContent='Finding contours and classifying shapes…';sm.className='smsg';
+    requestAnimationFrame(()=>setTimeout(()=>{
+        processImage(img);
+        pb2.innerHTML='⚙️&nbsp; Process';pb2.disabled=false;
+        sm.textContent='✅ All outputs generated!';sm.className='smsg ok';
+    },50));
+});
+</script>
+</body>
+</html>

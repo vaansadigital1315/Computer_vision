@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Computer Vision Lab Hub | Modern AI Toolkit</title>
+    <meta name="description"
+        content="Explore state-of-the-art Computer Vision topics — from image processing and object detection to real-time AI applications.">
+    <!-- Google Fonts: Outfit -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.4);
+            --secondary: #a855f7;
+            --accent: #22d3ee;
+            --bg-dark: #030712;
+            --card-glass: rgba(255, 255, 255, 0.03);
+            --card-glass-hover: rgba(255, 255, 255, 0.07);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* --- Dynamic Background --- */
+        .bg-mesh {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: radial-gradient(circle at 50% 50%, #111827 0%, #030712 100%);
+            overflow: hidden;
+        }
+
+        .blob {
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            filter: blur(120px);
+            opacity: 0.15;
+            border-radius: 50%;
+            animation: float 20s infinite alternate ease-in-out;
+        }
+
+        .blob-1 {
+            top: -100px;
+            left: -100px;
+            animation-delay: 0s;
+        }
+
+        .blob-2 {
+            bottom: -100px;
+            right: -100px;
+            background: var(--accent);
+            animation-delay: -5s;
+        }
+
+        .blob-3 {
+            top: 40%;
+            left: 30%;
+            width: 400px;
+            height: 400px;
+            background: var(--secondary);
+            opacity: 0.1;
+            animation-delay: -10s;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translate(0, 0) scale(1);
+            }
+
+            100% {
+                transform: translate(100px, 50px) scale(1.1);
+            }
+        }
+
+        /* --- Layout --- */
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            padding: 80px 24px 120px;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 80px;
+            opacity: 0;
+            animation: fadeInUp 1s forwards cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        header h1 {
+            font-size: clamp(2.5rem, 8vw, 4.5rem);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(to right, #fff, var(--text-muted));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 20px;
+        }
+
+        header p {
+            font-size: clamp(1rem, 2vw, 1.25rem);
+            color: var(--text-muted);
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* --- Grid & Cards --- */
+        .lab-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 24px;
+        }
+
+        .lab-card {
+            position: relative;
+            background: var(--card-glass);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 32px;
+            text-decoration: none;
+            color: inherit;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            opacity: 0;
+            animation: fadeInUp 0.8s forwards;
+        }
+
+        .lab-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            background: var(--card-glass-hover);
+            border-color: var(--primary);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3),
+                0 0 20px var(--primary-glow);
+        }
+
+        .lab-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(800px circle at var(--mouse-x) var(--mouse-y), rgba(255, 255, 255, 0.06), transparent 40%);
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        .lab-card:hover::before {
+            opacity: 1;
+        }
+
+        .lab-icon {
+            font-size: 2.5rem;
+            margin-bottom: 8px;
+            transition: transform 0.3s ease;
+        }
+
+        .lab-card:hover .lab-icon {
+            transform: scale(1.2) rotate(5deg);
+        }
+
+        .lab-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #fff;
+            line-height: 1.3;
+        }
+
+        .lab-desc {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* --- Animations --- */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Staggered Delay for grid items */
+        .lab-card:nth-child(1) {
+            animation-delay: 0.1s;
+        }
+
+        .lab-card:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        .lab-card:nth-child(3) {
+            animation-delay: 0.2s;
+        }
+
+        .lab-card:nth-child(4) {
+            animation-delay: 0.25s;
+        }
+
+        .lab-card:nth-child(5) {
+            animation-delay: 0.3s;
+        }
+
+        .lab-card:nth-child(6) {
+            animation-delay: 0.35s;
+        }
+
+        .lab-card:nth-child(7) {
+            animation-delay: 0.4s;
+        }
+
+        .lab-card:nth-child(8) {
+            animation-delay: 0.45s;
+        }
+
+        .lab-card:nth-child(9) {
+            animation-delay: 0.5s;
+        }
+
+        .lab-card:nth-child(10) {
+            animation-delay: 0.55s;
+        }
+
+        .lab-card:nth-child(11) {
+            animation-delay: 0.6s;
+        }
+
+        .lab-card:nth-child(12) {
+            animation-delay: 0.65s;
+        }
+
+        .lab-card:nth-child(13) {
+            animation-delay: 0.7s;
+        }
+
+        .lab-card:nth-child(14) {
+            animation-delay: 0.75s;
+        }
+
+        .lab-card:nth-child(15) {
+            animation-delay: 0.8s;
+        }
+
+        @media (max-width: 640px) {
+            .container {
+                padding-top: 40px;
+            }
+
+            header {
+                margin-bottom: 40px;
+            }
+
+            .lab-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bg-mesh">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>Computer Vision</h1>
+            <p>A comprehensive laboratory suite for mastering digital eyes. Experience the power of AI-driven image
+                processing directly in your browser.</p>
+        </header>
+
+        <main class="lab-grid" id="main-grid">
+            <a href="color_reading.html" class="lab-card">
+                <div class="lab-icon">🎨</div>
+                <div class="lab-title">Color Spaces</div>
+                <p class="lab-desc">Explore RGB, HSV, and Grayscale transformations with live canvas processing.</p>
+            </a>
+            <a href="thresholding.html" class="lab-card">
+                <div class="lab-icon">⬛</div>
+                <div class="lab-title">Thresholding</div>
+                <p class="lab-desc">Master global and adaptive thresholding techniques for binary image segmentation.
+                </p>
+            </a>
+            <a href="canny_edge.html" class="lab-card">
+                <div class="lab-icon">✏️</div>
+                <div class="lab-title">Canny Edges</div>
+                <p class="lab-desc">Precision edge detection using the multi-stage Canny algorithm with hysteresis.</p>
+            </a>
+            <a href="edge_comparison.html" class="lab-card">
+                <div class="lab-icon">🔀</div>
+                <div class="lab-title">Edge Comparison</div>
+                <p class="lab-desc">Benchmark Sobel, Laplacian, and Canny filters side-by-side on any image.</p>
+            </a>
+            <a href="harris_corner.html" class="lab-card">
+                <div class="lab-icon">📐</div>
+                <div class="lab-title">Harris Corners</div>
+                <p class="lab-desc">Identify significant interest points and geometric corners for tracking.</p>
+            </a>
+            <a href="contour_shape.html" class="lab-card">
+                <div class="lab-icon">🔷</div>
+                <div class="lab-title">Contour Analysis</div>
+                <p class="lab-desc">Detect object boundaries and classify shapes using topological properties.</p>
+            </a>
+            <a href="hough_transform.html" class="lab-card">
+                <div class="lab-icon">🔵</div>
+                <div class="lab-title">Hough Space</div>
+                <p class="lab-desc">Extract geometric primitives like lines and circles using voting parameters.</p>
+            </a>
+            <a href="segmentation.html" class="lab-card">
+                <div class="lab-icon">🧩</div>
+                <div class="lab-title">K-Means Seg</div>
+                <p class="lab-desc">Unsupervised color-based segmentation to partition images into distinct clusters.
+                </p>
+            </a>
+            <a href="calibration.html" class="lab-card">
+                <div class="lab-icon">📷</div>
+                <div class="lab-title">Calibration</div>
+                <p class="lab-desc">Correct lens distortion and compute intrinsic camera parameters via checkerboards.
+                </p>
+            </a>
+            <a href="stereo.html" class="lab-card">
+                <div class="lab-icon">📏</div>
+                <div class="lab-title">Stereo Depth</div>
+                <p class="lab-desc">Calculate disparity maps and depth information from dual-view stereo pairs.</p>
+            </a>
+            <a href="face_detection.html" class="lab-card">
+                <div class="lab-icon">👤</div>
+                <div class="lab-title">Face Detection</div>
+                <p class="lab-desc">Real-time human face localization using Haar Cascade classifiers.</p>
+            </a>
+            <a href="hog_detection.html" class="lab-card">
+                <div class="lab-icon">🚶</div>
+                <div class="lab-title">HOG Pedestrian</div>
+                <p class="lab-desc">Histogram of Oriented Gradients for robust human detection in urban scenes.</p>
+            </a>
+            <a href="bovw.html" class="lab-card">
+                <div class="lab-icon">🗂️</div>
+                <div class="lab-title">Visual Words</div>
+                <p class="lab-desc">Build a BoVW dictionary for high-level image classification and retrieval.</p>
+            </a>
+            <a href="orb.html" class="lab-card">
+                <div class="lab-icon">🔗</div>
+                <div class="lab-title">ORB Matching</div>
+                <p class="lab-desc">Fast and efficient local feature matching using Orientated FAST and Rotated BRIEF.
+                </p>
+            </a>
+            <a href="yolo.html" class="lab-card">
+                <div class="lab-icon">🤖</div>
+                <div class="lab-title">YOLO Detection</div>
+                <p class="lab-desc">Modern Deep Learning for simultaneous multi-object detection and localization.</p>
+            </a>
+        </main>
+    </div>
+
+    <script>
+        // Spotlight effect for cards
+        const cards = document.querySelectorAll('.lab-card');
+        const grid = document.getElementById('main-grid');
+
+        grid.onmousemove = e => {
+            for (const card of cards) {
+                const rect = card.getBoundingClientRect(),
+                    x = e.clientX - rect.left,
+                    y = e.clientY - rect.top;
+
+                card.style.setProperty("--mouse-x", `${x}px`);
+                card.style.setProperty("--mouse-y", `${y}px`);
+            }
+        };
+
+        // Subtle parallax on header
+        window.addEventListener('scroll', () => {
+            const header = document.querySelector('header');
+            const scrolled = window.pageYOffset;
+            header.style.transform = `translateY(${scrolled * 0.1}px)`;
+            header.style.opacity = Math.max(0, 1 - (scrolled / 500));
+        });
+    </script>
+</body>
+
+</html>

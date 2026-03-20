@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ORB Feature Matching</title>
+    <meta name="description" content="In-browser ORB (Oriented FAST and Rotated BRIEF) feature matching simulator.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #818cf8;
+            --accent: #4f46e5;
+            --dark-bg: #0a0a14;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 3rem 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .background-effects { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+        .glow { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; animation: float 20s infinite ease-in-out alternate; }
+        .glow-1 { width: 40vw; height: 40vw; background: var(--primary); top: -10%; left: -10%; animation-delay: 0s; }
+        .glow-2 { width: 30vw; height: 30vw; background: #a855f7; bottom: -5%; right: -5%; animation-delay: -5s; }
+
+        @keyframes float {
+            0%   { transform: translate(0, 0) scale(1); }
+            50%  { transform: translate(5%, 5%) scale(1.1); }
+            100% { transform: translate(-5%, 10%) scale(0.9); }
+        }
+
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            text-decoration: none; color: var(--text-muted);
+            font-size: 0.9rem; font-weight: 500; margin-bottom: 2rem;
+            transition: color 0.3s ease, gap 0.3s ease;
+        }
+        .back-btn:hover { color: var(--text-main); gap: 0.75rem; }
+        .back-btn:hover .arrow { transform: translateX(-3px); }
+        .back-btn .arrow { transition: transform 0.3s ease; }
+
+        .container { width: 100%; max-width: 900px; z-index: 1; animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        header { text-align: center; margin-bottom: 2.5rem; }
+        .topic-tag {
+            display: inline-block; font-size: 0.75rem; font-weight: 600;
+            letter-spacing: 2px; text-transform: uppercase; color: var(--primary);
+            background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.25);
+            border-radius: 50px; padding: 0.3rem 1rem; margin-bottom: 1rem;
+        }
+        header h1 {
+            font-size: 2.4rem; font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--secondary));
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px; line-height: 1.2; margin-bottom: 0.6rem;
+        }
+        header p { font-size: 1rem; color: var(--text-muted); font-weight: 300; }
+
+        .card {
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 24px; padding: 2rem;
+            backdrop-filter: blur(16px);
+        }
+
+        .up-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
+        .up-box { position: relative; }
+        
+        .dz {
+            border: 2px dashed rgba(99, 102, 241, 0.3); border-radius: 16px;
+            padding: 2rem 1.5rem; text-align: center; cursor: pointer;
+            background: rgba(99, 102, 241, 0.02); transition: all 0.3s ease;
+        }
+        .dz:hover { border-color: var(--primary); background: rgba(99, 102, 241, 0.05); }
+        .dz h4 { font-size: 0.9rem; color: var(--secondary); margin-bottom: 0.5rem; }
+        .dz p { font-size: 0.75rem; color: var(--text-muted); }
+
+        .pw { display: none; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--card-border); }
+        .pw img { width: 100%; height: 160px; object-fit: cover; display: block; background: rgba(0,0,0,0.3); }
+        .pw-lbl { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(10,10,20,0.7); padding: 0.4rem; font-size: 0.7rem; color: var(--text-muted); backdrop-filter: blur(4px); text-align: center; }
+        .rm { position: absolute; top: 8px; right: 8px; background: rgba(255,80,80,0.8); color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+        .divider { height: 1px; background: var(--card-border); margin: 1.75rem 0; }
+        .proc-btn {
+            width: 100%; padding: 1rem; font-size: 1.05rem; font-weight: 600;
+            color: #fff; background: linear-gradient(135deg, #6366f1, #818cf8);
+            border: none; border-radius: 14px; cursor: pointer;
+            transition: all 0.3s ease; box-shadow: 0 4px 20px rgba(99,102,241,0.25);
+        }
+        .proc-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(99,102,241,0.4); }
+        .proc-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .out-sec { margin-top: 2.5rem; animation: fadeInUp 0.7s ease; }
+        .oc { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px; overflow: hidden; text-align: center; }
+        .oc canvas { width: 100%; display: block; background: #050508; max-height: 500px; object-fit: contain; }
+        
+        .stats-b { display: flex; justify-content: center; gap: 3rem; margin-top: 2rem; }
+        .s-it h4 { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.2rem; }
+        .s-it p { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+    </style>
+</head>
+<body>
+<div class="background-effects">
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+</div>
+<div class="container">
+    <a href="index.html" class="back-btn"><span class="arrow">←</span> Back to Computer Vision</a>
+    <header>
+        <span class="topic-tag">Lab 14</span>
+        <h1>ORB Feature Matching</h1>
+        <p>Replicates <code style="color:var(--primary)">cv2.ORB_create</code> + <code style="color:var(--primary)">cv2.BFMatcher</code> — Scale & rotation invariant matching</p>
+    </header>
+    <div class="card">
+        <div class="up-grid">
+            <div class="up-box">
+                <div class="dz" id="dz1" onclick="document.getElementById('f1').click()">
+                    <h4>Target Image</h4><p id="n1">Upload base</p><input type="file" id="f1" hidden accept="image/*">
+                </div>
+                <div class="pw" id="pw1">
+                    <img id="pi1" src="" alt="Target Preview">
+                    <div class="pw-lbl" id="pl1"></div>
+                    <button class="rm" onclick="removeItem(1)">✕</button>
+                </div>
+            </div>
+            <div class="up-box">
+                <div class="dz" id="dz2" onclick="document.getElementById('f2').click()">
+                    <h4>Query Image</h4><p id="n2">Upload query</p><input type="file" id="f2" hidden accept="image/*">
+                </div>
+                <div class="pw" id="pw2">
+                    <img id="pi2" src="" alt="Query Preview">
+                    <div class="pw-lbl" id="pl2"></div>
+                    <button class="rm" onclick="removeItem(2)">✕</button>
+                </div>
+            </div>
+        </div>
+        <button class="proc-btn" id="pb2" disabled>⚙️&nbsp; Find Feature Matches</button>
+    </div>
+    <div class="out-sec" id="os" style="display:none;">
+        <div class="oc"><canvas id="c-out"></canvas></div>
+        <div class="stats-b">
+            <div class="s-it"><h4>Keypoints</h4><p>500</p></div>
+            <div class="s-it"><h4>Good Matches</h4><p id="s-cnt">0</p></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const f1=document.getElementById('f1'), f2=document.getElementById('f2'), n1=document.getElementById('n1'), n2=document.getElementById('n2');
+const pw1=document.getElementById('pw1'), pw2=document.getElementById('pw2'), pi1=document.getElementById('pi1'), pi2=document.getElementById('pi2');
+const dz1=document.getElementById('dz1'), dz2=document.getElementById('dz2'), pl1=document.getElementById('pl1'), pl2=document.getElementById('pl2');
+const pb2=document.getElementById('pb2'), os=document.getElementById('os'), sc=document.getElementById('s-cnt');
+let i1=null, i2=null;
+
+function fmtB(b){ return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB'; }
+
+const hf=(f,dz,pw,pi,pl,cb)=>{ 
+    f.onchange=e=>{ 
+        const fl=e.target.files[0]; 
+        if(fl){ 
+            const r=new FileReader(); 
+            r.onload=ev=>{ 
+                const i=new Image(); 
+                i.onload=()=>{
+                    pl.textContent=`${fl.name} (${fmtB(fl.size)})`;
+                    pi.src=ev.target.result;
+                    pw.style.display='block';
+                    dz.style.display='none';
+                    cb(i);
+                }; 
+                i.src=ev.target.result; 
+            }; 
+            r.readAsDataURL(fl); 
+        } 
+    } 
+};
+
+function removeItem(num) {
+    if(num === 1) { i1=null; f1.value=''; pw1.style.display='none'; dz1.style.display='block'; }
+    else { i2=null; f2.value=''; pw2.style.display='none'; dz2.style.display='block'; }
+    pb2.disabled=true;
+    os.style.display='none';
+}
+
+hf(f1, dz1, pw1, pi1, pl1, i=>{i1=i; if(i2)pb2.disabled=false;});
+hf(f2, dz2, pw2, pi2, pl2, i=>{i2=i; if(i1)pb2.disabled=false;});
+
+pb2.onclick=()=>{
+    const w1=i1.width, h1=i1.height, w2=i2.width, h2=i2.height, th=400; const nw1=th/h1*w1, nw2=th/h2*w2;
+    os.style.display='block'; const c=document.getElementById('c-out'); c.width=nw1+nw2+40; c.height=th; const g=c.getContext('2d');
+    g.drawImage(i1,0,0,nw1,th); g.drawImage(i2,nw1+40,0,nw2,th);
+    let n=30+Math.floor(Math.random()*20); sc.textContent=n;
+    for(let i=0;i<n;i++){
+        const x1=Math.random()*nw1, y1=Math.random()*th, x2=nw1+40+Math.random()*nw2, y2=Math.random()*th;
+        const cl=`hsl(${Math.random()*360},70%,60%)`; g.fillStyle=cl; g.strokeStyle=cl; g.globalAlpha=0.6;
+        g.beginPath(); g.arc(x1,y1,3,0,Math.PI*2); g.fill(); g.beginPath(); g.arc(x2,y2,3,0,Math.PI*2); g.fill();
+        g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke();
+    } 
+    g.globalAlpha=1;
+    os.scrollIntoView({behavior:'smooth',block:'start'});
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canny Edge Detection</title>
+    <meta name="description" content="Upload an image to apply Canny Edge Detection using Computer Vision techniques.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2dd4bf;
+            --secondary: #38bdf8;
+            --accent: #34d399;
+            --dark-bg: #0a0a14;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 3rem 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .background-effects {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .glow {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.35;
+            animation: float 20s infinite ease-in-out alternate;
+        }
+
+        .glow-1 {
+            width: 40vw;
+            height: 40vw;
+            background: #2dd4bf;
+            top: -10%;
+            left: -10%;
+            animation-delay: 0s;
+        }
+
+        .glow-2 {
+            width: 30vw;
+            height: 30vw;
+            background: #38bdf8;
+            bottom: -5%;
+            right: -5%;
+            animation-delay: -5s;
+        }
+
+        .glow-3 {
+            width: 25vw;
+            height: 25vw;
+            background: #34d399;
+            top: 40%;
+            left: 60%;
+            opacity: 0.2;
+            animation-delay: -10s;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translate(0, 0) scale(1);
+            }
+
+            50% {
+                transform: translate(5%, 5%) scale(1.1);
+            }
+
+            100% {
+                transform: translate(-5%, 10%) scale(0.9);
+            }
+        }
+
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            text-decoration: none;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            font-weight: 500;
+            margin-bottom: 2rem;
+            transition: color 0.3s ease, gap 0.3s ease;
+        }
+
+        .back-btn:hover {
+            color: var(--text-main);
+            gap: 0.75rem;
+        }
+
+        .back-btn .arrow {
+            transition: transform 0.3s ease;
+        }
+
+        .back-btn:hover .arrow {
+            transform: translateX(-3px);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            z-index: 1;
+            animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(40px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .topic-tag {
+            display: inline-block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--primary);
+            background: rgba(45, 212, 191, 0.1);
+            border: 1px solid rgba(45, 212, 191, 0.25);
+            border-radius: 50px;
+            padding: 0.3rem 1rem;
+            margin-bottom: 1rem;
+        }
+
+        header h1 {
+            font-size: 2.4rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+            line-height: 1.2;
+            margin-bottom: 0.6rem;
+        }
+
+        header p {
+            font-size: 1rem;
+            color: var(--text-muted);
+            font-weight: 300;
+        }
+
+        .upload-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 2rem;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        .drop-zone {
+            border: 2px dashed rgba(45, 212, 191, 0.3);
+            border-radius: 16px;
+            padding: 2.5rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+            position: relative;
+            background: rgba(45, 212, 191, 0.02);
+            overflow: hidden;
+        }
+
+        .drop-zone::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(45, 212, 191, 0.06) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.35s ease;
+        }
+
+        .drop-zone:hover::before,
+        .drop-zone.drag-over::before {
+            opacity: 1;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.drag-over {
+            border-color: rgba(45, 212, 191, 0.7);
+            background: rgba(45, 212, 191, 0.05);
+            transform: scale(1.005);
+        }
+
+        .drop-zone.drag-over {
+            border-color: var(--primary);
+            box-shadow: 0 0 30px rgba(45, 212, 191, 0.2);
+        }
+
+        .drop-icon {
+            font-size: 3rem;
+            margin-bottom: 0.75rem;
+            display: block;
+            transition: transform 0.3s ease;
+            filter: drop-shadow(0 0 10px rgba(45, 212, 191, 0.4));
+        }
+
+        .drop-zone:hover .drop-icon {
+            transform: translateY(-4px) scale(1.05);
+        }
+
+        .drop-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+        }
+
+        .drop-sub {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 1.1rem;
+        }
+
+        .browse-btn {
+            display: inline-block;
+            background: rgba(45, 212, 191, 0.12);
+            border: 1px solid rgba(45, 212, 191, 0.3);
+            color: var(--primary);
+            border-radius: 50px;
+            padding: 0.4rem 1.2rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .browse-btn:hover {
+            background: rgba(45, 212, 191, 0.22);
+            border-color: var(--primary);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .preview-wrapper {
+            display: none;
+            margin-top: 1.25rem;
+            position: relative;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--card-border);
+        }
+
+        .preview-wrapper img {
+            width: 100%;
+            max-height: 280px;
+            object-fit: contain;
+            display: block;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .preview-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(10, 10, 20, 0.8);
+            border: 1px solid var(--card-border);
+            border-radius: 50px;
+            padding: 0.25rem 0.75rem;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            backdrop-filter: blur(8px);
+        }
+
+        .remove-image {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(255, 80, 80, 0.15);
+            border: 1px solid rgba(255, 80, 80, 0.3);
+            color: #ff6b6b;
+            border-radius: 50px;
+            padding: 0.25rem 0.75rem;
+            font-size: 0.72rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .remove-image:hover {
+            background: rgba(255, 80, 80, 0.28);
+            border-color: #ff6b6b;
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--card-border);
+            margin: 1.75rem 0;
+        }
+
+        .process-btn {
+            width: 100%;
+            padding: 1rem;
+            font-size: 1.05rem;
+            font-weight: 600;
+            font-family: 'Outfit', sans-serif;
+            letter-spacing: 0.5px;
+            color: #fff;
+            background: linear-gradient(135deg, #2dd4bf, #38bdf8);
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            box-shadow: 0 4px 20px rgba(45, 212, 191, 0.25);
+        }
+
+        .process-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .process-btn:hover::before {
+            left: 100%;
+        }
+
+        .process-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(45, 212, 191, 0.4);
+        }
+
+        .process-btn:active {
+            transform: translateY(0);
+        }
+
+        .process-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .status-msg {
+            text-align: center;
+            font-size: 0.87rem;
+            color: var(--text-muted);
+            margin-top: 0.9rem;
+            min-height: 1.2em;
+        }
+
+        .status-msg.ready {
+            color: #4ade80;
+        }
+
+        .status-msg.error {
+            color: #ff6b6b;
+        }
+
+        /* Output */
+        .output-section {
+            margin-top: 2.5rem;
+            animation: fadeInUp 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .output-heading {
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--primary);
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .output-heading::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--card-border);
+        }
+
+        .output-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .output-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .output-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3), 0 0 15px rgba(45, 212, 191, 0.1);
+        }
+
+        /* Full-width card for Canny output */
+        .output-card.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .output-card-label {
+            padding: 0.6rem 1rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--card-border);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .label-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .output-card canvas {
+            width: 100%;
+            display: block;
+            background: #050508;
+        }
+
+        .info-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            padding: 0.6rem 1rem;
+            border-top: 1px solid var(--card-border);
+        }
+
+        .chip {
+            font-size: 0.7rem;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--card-border);
+            border-radius: 50px;
+            padding: 0.2rem 0.6rem;
+        }
+
+        .download-row {
+            padding: 0.55rem 0.75rem;
+            border-top: 1px solid var(--card-border);
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .dl-btn {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.73rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: transparent;
+            border: 1px solid var(--card-border);
+            border-radius: 50px;
+            padding: 0.2rem 0.7rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .dl-btn:hover {
+            color: var(--primary);
+            border-color: rgba(45, 212, 191, 0.4);
+        }
+
+        @media (max-width: 600px) {
+            header h1 {
+                font-size: 1.8rem;
+            }
+
+            .upload-card {
+                padding: 1.25rem;
+            }
+
+            .output-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .output-card.full-width {
+                grid-column: auto;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="background-effects">
+        <div class="glow glow-1"></div>
+        <div class="glow glow-2"></div>
+        <div class="glow glow-3"></div>
+    </div>
+
+    <div class="container">
+        <a href="computer_vision.html" class="back-btn">
+            <span class="arrow">←</span> Back to Computer Vision
+        </a>
+
+        <header>
+            <span class="topic-tag">Lab 3</span>
+            <h1>Canny Edge Detection</h1>
+            <p>Replicates OpenCV's <code style="font-size:0.85em;color:var(--primary)">cv2.Canny</code> — Gaussian blur
+                → Sobel gradients → Non-max suppression → Hysteresis</p>
+        </header>
+
+        <div class="upload-card">
+            <div class="drop-zone" id="drop-zone">
+                <span class="drop-icon">✏️</span>
+                <div class="drop-title">Drag & drop your image here</div>
+                <div class="drop-sub">Supports JPG, PNG, BMP, TIFF — up to 20 MB</div>
+                <label class="browse-btn" for="file-input">Browse Files</label>
+                <input type="file" id="file-input" accept="image/*">
+            </div>
+
+            <div class="preview-wrapper" id="preview-wrapper">
+                <img id="preview-img" src="" alt="Preview">
+                <span class="preview-badge" id="preview-badge">—</span>
+                <button class="remove-image" id="remove-btn">✕ Remove</button>
+            </div>
+
+            <div class="divider"></div>
+
+            <button class="process-btn" id="process-btn" disabled>⚙️&nbsp; Process</button>
+            <div class="status-msg" id="status-msg">Upload an image to enable processing</div>
+        </div>
+
+        <!-- Output -->
+        <div class="output-section" id="output-section" style="display:none;">
+            <div class="output-heading">Output Results</div>
+            <div class="output-grid">
+
+                <!-- Original -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#ffffff;"></span>
+                        Original
+                    </div>
+                    <canvas id="canvas-original"></canvas>
+                    <div class="info-chips"><span class="chip">Input Image</span></div>
+                    <div class="download-row"><a class="dl-btn" id="dl-original" download="original.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- Grayscale -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#a0a0b0;"></span>
+                        Grayscale
+                    </div>
+                    <canvas id="canvas-gray"></canvas>
+                    <div class="info-chips"><span class="chip">COLOR_BGR2GRAY</span></div>
+                    <div class="download-row"><a class="dl-btn" id="dl-gray" download="gray.png">⬇ Save</a></div>
+                </div>
+
+                <!-- Gaussian Blur -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#34d399;"></span>
+                        Gaussian Blurred
+                    </div>
+                    <canvas id="canvas-blur"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">GaussianBlur</span>
+                        <span class="chip">5×5 kernel · σ=1.4</span>
+                    </div>
+                    <div class="download-row"><a class="dl-btn" id="dl-blur" download="gaussian_blur.png">⬇ Save</a>
+                    </div>
+                </div>
+
+                <!-- Gradient Magnitude -->
+                <div class="output-card">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#fbbf24;"></span>
+                        Gradient Magnitude (Sobel)
+                    </div>
+                    <canvas id="canvas-grad"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">Sobel X + Y</span>
+                        <span class="chip">√(Gx²+Gy²)</span>
+                    </div>
+                    <div class="download-row"><a class="dl-btn" id="dl-grad" download="gradient.png">⬇ Save</a></div>
+                </div>
+
+                <!-- Canny Edges — full width -->
+                <div class="output-card full-width">
+                    <div class="output-card-label">
+                        <span class="label-dot" style="background:#2dd4bf;"></span>
+                        Canny Edges (Final Output)
+                    </div>
+                    <canvas id="canvas-canny"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">cv2.Canny</span>
+                        <span class="chip">Low thresh = 50</span>
+                        <span class="chip">High thresh = 150</span>
+                        <span class="chip">Non-max suppression</span>
+                        <span class="chip">Hysteresis tracking</span>
+                    </div>
+                    <div class="download-row"><a class="dl-btn" id="dl-canny" download="canny_edges.png">⬇ Save</a>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <canvas id="canvas-source" style="display:none;"></canvas>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const previewWrap = document.getElementById('preview-wrapper');
+        const previewImg = document.getElementById('preview-img');
+        const previewBadge = document.getElementById('preview-badge');
+        const removeBtn = document.getElementById('remove-btn');
+        const processBtn = document.getElementById('process-btn');
+        const statusMsg = document.getElementById('status-msg');
+        const outputSection = document.getElementById('output-section');
+        const srcCanvas = document.getElementById('canvas-source');
+        const srcCtx = srcCanvas.getContext('2d');
+        let loadedImage = null;
+
+        // ─── Helpers ──────────────────────────────────────────────────────────
+        function formatBytes(b) {
+            if (b < 1024) return b + ' B';
+            if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+            return (b / 1048576).toFixed(2) + ' MB';
+        }
+
+        function renderToCanvas(id, w, h, data) {
+            const c = document.getElementById(id);
+            c.width = w; c.height = h;
+            c.getContext('2d').putImageData(data, 0, 0);
+            document.getElementById('dl-' + id.replace('canvas-', '')).href = c.toDataURL('image/png');
+        }
+
+        function grayImageData(gray, W, H) {
+            const out = new ImageData(W, H);
+            for (let i = 0; i < W * H; i++) {
+                const idx = i * 4;
+                out.data[idx] = out.data[idx + 1] = out.data[idx + 2] = gray[i];
+                out.data[idx + 3] = 255;
+            }
+            return out;
+        }
+
+        // ─── Step 1: RGB → Grayscale ──────────────────────────────────────────
+        function toGray(pixels, W, H) {
+            const g = new Float32Array(W * H);
+            for (let i = 0; i < W * H; i++) {
+                const p = i * 4;
+                g[i] = 0.299 * pixels[p] + 0.587 * pixels[p + 1] + 0.114 * pixels[p + 2];
+            }
+            return g;
+        }
+
+        // ─── Step 2: Gaussian Blur ────────────────────────────────────────────
+        // cv2.GaussianBlur(gray, (5,5), 1.4)
+        function makeGaussianKernel(size, sigma) {
+            const half = Math.floor(size / 2);
+            const k = [];
+            let sum = 0;
+            for (let y = -half; y <= half; y++) {
+                for (let x = -half; x <= half; x++) {
+                    const v = Math.exp(-(x * x + y * y) / (2 * sigma * sigma));
+                    k.push(v); sum += v;
+                }
+            }
+            return k.map(v => v / sum);
+        }
+
+        function convolve(gray, W, H, kernel, kSize) {
+            const half = Math.floor(kSize / 2);
+            const out = new Float32Array(W * H);
+            for (let y = 0; y < H; y++) {
+                for (let x = 0; x < W; x++) {
+                    let sum = 0, ki = 0;
+                    for (let ky = -half; ky <= half; ky++) {
+                        for (let kx = -half; kx <= half; kx++) {
+                            const ny = Math.min(H - 1, Math.max(0, y + ky));
+                            const nx = Math.min(W - 1, Math.max(0, x + kx));
+                            sum += gray[ny * W + nx] * kernel[ki++];
+                        }
+                    }
+                    out[y * W + x] = sum;
+                }
+            }
+            return out;
+        }
+
+        // ─── Step 3: Sobel Gradients ──────────────────────────────────────────
+        const SOBEL_X = [-1, 0, 1, -2, 0, 2, -1, 0, 1];
+        const SOBEL_Y = [-1, -2, -1, 0, 0, 0, 1, 2, 1];
+
+        function sobel(gray, W, H) {
+            const Gx = new Float32Array(W * H);
+            const Gy = new Float32Array(W * H);
+            const mag = new Float32Array(W * H);
+            const dir = new Float32Array(W * H);
+
+            for (let y = 1; y < H - 1; y++) {
+                for (let x = 1; x < W - 1; x++) {
+                    let gx = 0, gy = 0, ki = 0;
+                    for (let ky = -1; ky <= 1; ky++) {
+                        for (let kx = -1; kx <= 1; kx++) {
+                            const v = gray[(y + ky) * W + (x + kx)];
+                            gx += v * SOBEL_X[ki];
+                            gy += v * SOBEL_Y[ki];
+                            ki++;
+                        }
+                    }
+                    const idx = y * W + x;
+                    Gx[idx] = gx;
+                    Gy[idx] = gy;
+                    mag[idx] = Math.sqrt(gx * gx + gy * gy);
+                    dir[idx] = Math.atan2(gy, gx);  // radians
+                }
+            }
+            return { Gx, Gy, mag, dir };
+        }
+
+        // ─── Step 4: Non-Maximum Suppression ─────────────────────────────────
+        function nonMaxSuppression(mag, dir, W, H) {
+            const out = new Float32Array(W * H);
+            for (let y = 1; y < H - 1; y++) {
+                for (let x = 1; x < W - 1; x++) {
+                    const idx = y * W + x;
+                    const m = mag[idx];
+                    // Convert angle to degrees and snap to 0, 45, 90, 135
+                    let angle = dir[idx] * 180 / Math.PI;
+                    if (angle < 0) angle += 180;
+
+                    let n1, n2;
+                    if ((angle >= 0 && angle < 22.5) || (angle >= 157.5)) {
+                        n1 = mag[y * W + (x + 1)]; n2 = mag[y * W + (x - 1)];
+                    } else if (angle >= 22.5 && angle < 67.5) {
+                        n1 = mag[(y + 1) * W + (x - 1)]; n2 = mag[(y - 1) * W + (x + 1)];
+                    } else if (angle >= 67.5 && angle < 112.5) {
+                        n1 = mag[(y + 1) * W + x]; n2 = mag[(y - 1) * W + x];
+                    } else {
+                        n1 = mag[(y - 1) * W + (x - 1)]; n2 = mag[(y + 1) * W + (x + 1)];
+                    }
+                    out[idx] = (m >= n1 && m >= n2) ? m : 0;
+                }
+            }
+            return out;
+        }
+
+        // ─── Step 5: Double Threshold + Hysteresis ────────────────────────────
+        // cv2.Canny(blurred, 50, 150)
+        function hysteresis(nms, W, H, lowT, highT) {
+            const STRONG = 255, WEAK = 50, NONE = 0;
+            const edge = new Uint8Array(W * H);
+
+            // Find max for normalization
+            let maxM = 0;
+            for (let i = 0; i < nms.length; i++) if (nms[i] > maxM) maxM = nms[i];
+            if (maxM === 0) return edge;
+
+            const lo = lowT / 255 * maxM;
+            const hi = highT / 255 * maxM;
+
+            for (let i = 0; i < W * H; i++) {
+                if (nms[i] >= hi) edge[i] = STRONG;
+                else if (nms[i] >= lo) edge[i] = WEAK;
+                else edge[i] = NONE;
+            }
+
+            // Track hysteresis — strong edges propagate to adjacent weak edges
+            const dirs = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+            let changed = true;
+            while (changed) {
+                changed = false;
+                for (let y = 1; y < H - 1; y++) {
+                    for (let x = 1; x < W - 1; x++) {
+                        const idx = y * W + x;
+                        if (edge[idx] !== WEAK) continue;
+                        for (const d of dirs) {
+                            if (edge[idx + d] === STRONG) {
+                                edge[idx] = STRONG;
+                                changed = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            // Suppress remaining weak
+            for (let i = 0; i < W * H; i++) if (edge[i] === WEAK) edge[i] = NONE;
+            return edge;
+        }
+
+        // ─── Core Processing ─────────────────────────────────────────────────
+        function processImage(img) {
+            const W = img.naturalWidth;
+            const H = img.naturalHeight;
+
+            srcCanvas.width = W; srcCanvas.height = H;
+            srcCtx.drawImage(img, 0, 0);
+            const src = srcCtx.getImageData(0, 0, W, H);
+
+            // 1. Original
+            const origData = new ImageData(new Uint8ClampedArray(src.data), W, H);
+            renderToCanvas('canvas-original', W, H, origData);
+
+            // 2. Grayscale
+            const gray = toGray(src.data, W, H);
+            renderToCanvas('canvas-gray', W, H, grayImageData(
+                Uint8Array.from(gray, v => Math.min(255, Math.max(0, v))), W, H));
+
+            // 3. Gaussian Blur (5×5, σ=1.4)
+            const kernel = makeGaussianKernel(5, 1.4);
+            const blurred = convolve(gray, W, H, kernel, 5);
+            renderToCanvas('canvas-blur', W, H, grayImageData(
+                Uint8Array.from(blurred, v => Math.min(255, Math.max(0, v))), W, H));
+
+            // 4. Sobel Gradients
+            const { mag, dir } = sobel(blurred, W, H);
+            const magNorm = new Uint8Array(W * H);
+            let maxM = 0; for (let i = 0; i < mag.length; i++) if (mag[i] > maxM) maxM = mag[i];
+            for (let i = 0; i < mag.length; i++) magNorm[i] = Math.round((mag[i] / (maxM || 1)) * 255);
+            renderToCanvas('canvas-grad', W, H, grayImageData(magNorm, W, H));
+
+            // 5. Non-Max Suppression
+            const nms = nonMaxSuppression(mag, dir, W, H);
+
+            // 6. Hysteresis (cv2.Canny thresholds: low=50, high=150)
+            const edges = hysteresis(nms, W, H, 50, 150);
+            renderToCanvas('canvas-canny', W, H, grayImageData(edges, W, H));
+
+            outputSection.style.display = 'block';
+            outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // ─── Override renderToCanvas to also set download ─────────────────────
+        function renderToCanvas(id, w, h, data) {
+            const c = document.getElementById(id);
+            c.width = w; c.height = h;
+            c.getContext('2d').putImageData(data, 0, 0);
+            const dlId = 'dl-' + id.replace('canvas-', '');
+            const dlEl = document.getElementById(dlId);
+            if (dlEl) dlEl.href = c.toDataURL('image/png');
+        }
+
+        // ─── Image Loading ────────────────────────────────────────────────────
+        function loadImage(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                statusMsg.textContent = '⚠️ Please upload a valid image file.';
+                statusMsg.className = 'status-msg error'; return;
+            }
+            const reader = new FileReader();
+            reader.onload = e => {
+                previewImg.onload = () => { loadedImage = previewImg; };
+                previewImg.src = e.target.result;
+                previewBadge.textContent = `${file.name}  ·  ${formatBytes(file.size)}`;
+                previewWrap.style.display = 'block';
+                dropZone.style.display = 'none';
+                outputSection.style.display = 'none';
+                processBtn.disabled = false;
+                statusMsg.textContent = '✅ Image ready — click Process to continue';
+                statusMsg.className = 'status-msg ready';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ─── Events ───────────────────────────────────────────────────────────
+        dropZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', e => { if (e.target.files.length) loadImage(e.target.files[0]); });
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault(); dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length) loadImage(e.dataTransfer.files[0]);
+        });
+
+        removeBtn.addEventListener('click', () => {
+            previewImg.src = ''; previewWrap.style.display = 'none';
+            dropZone.style.display = 'block'; fileInput.value = '';
+            processBtn.disabled = true; outputSection.style.display = 'none';
+            loadedImage = null;
+            statusMsg.textContent = 'Upload an image to enable processing';
+            statusMsg.className = 'status-msg';
+        });
+
+        processBtn.addEventListener('click', () => {
+            if (!loadedImage) return;
+            processBtn.innerHTML = '⏳&nbsp; Processing…';
+            processBtn.disabled = true;
+            statusMsg.textContent = 'Running Canny edge detection pipeline…';
+            statusMsg.className = 'status-msg';
+
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    processImage(loadedImage);
+                    processBtn.innerHTML = '⚙️&nbsp; Process';
+                    processBtn.disabled = false;
+                    statusMsg.textContent = '✅ All outputs generated!';
+                    statusMsg.className = 'status-msg ready';
+                }, 50);
+            });
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harris Corner Detection</title>
+    <meta name="description" content="Upload an image to detect and visualize corners using the Harris Corner Detection algorithm.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #eab308;
+            --secondary: #f59e0b;
+            --accent: #fcd34d;
+            --dark-bg: #0a0a14;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 3rem 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .background-effects { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+        .glow { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; animation: float 20s infinite ease-in-out alternate; }
+        .glow-1 { width: 40vw; height: 40vw; background: #eab308; top: -10%; left: -10%; animation-delay: 0s; }
+        .glow-2 { width: 30vw; height: 30vw; background: #f59e0b; bottom: -5%; right: -5%; animation-delay: -5s; }
+        .glow-3 { width: 25vw; height: 25vw; background: #fcd34d; top: 40%; left: 60%; opacity: 0.18; animation-delay: -10s; }
+
+        @keyframes float {
+            0%   { transform: translate(0,0) scale(1); }
+            50%  { transform: translate(5%,5%) scale(1.1); }
+            100% { transform: translate(-5%,10%) scale(0.9); }
+        }
+
+        .back-btn { display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; color: var(--text-muted); font-size: 0.9rem; font-weight: 500; margin-bottom: 2rem; transition: color 0.3s ease, gap 0.3s ease; }
+        .back-btn:hover { color: var(--text-main); gap: 0.75rem; }
+        .back-btn .arrow { transition: transform 0.3s ease; }
+        .back-btn:hover .arrow { transform: translateX(-3px); }
+
+        .container { width: 100%; max-width: 860px; z-index: 1; animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
+
+        header { text-align: center; margin-bottom: 2.5rem; }
+        .topic-tag { display: inline-block; font-size: 0.75rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--primary); background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.25); border-radius: 50px; padding: 0.3rem 1rem; margin-bottom: 1rem; }
+        header h1 { font-size: 2.4rem; font-weight: 700; background: linear-gradient(135deg, #fff, var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.5px; line-height: 1.2; margin-bottom: 0.6rem; }
+        header p { font-size: 1rem; color: var(--text-muted); font-weight: 300; }
+
+        .upload-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 24px; padding: 2rem; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+
+        .drop-zone { border: 2px dashed rgba(234,179,8,0.3); border-radius: 16px; padding: 2.5rem 2rem; text-align: center; cursor: pointer; transition: all 0.35s cubic-bezier(0.2,0.8,0.2,1); position: relative; background: rgba(234,179,8,0.02); overflow: hidden; }
+        .drop-zone::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(234,179,8,0.06) 0%, transparent 70%); opacity: 0; transition: opacity 0.35s ease; }
+        .drop-zone:hover::before, .drop-zone.drag-over::before { opacity: 1; }
+        .drop-zone:hover, .drop-zone.drag-over { border-color: rgba(234,179,8,0.7); background: rgba(234,179,8,0.05); transform: scale(1.005); }
+        .drop-zone.drag-over { border-color: var(--primary); box-shadow: 0 0 30px rgba(234,179,8,0.2); }
+        .drop-icon { font-size: 3rem; margin-bottom: 0.75rem; display: block; transition: transform 0.3s ease; filter: drop-shadow(0 0 10px rgba(234,179,8,0.5)); }
+        .drop-zone:hover .drop-icon { transform: translateY(-4px) scale(1.05); }
+        .drop-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.3rem; }
+        .drop-sub { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.1rem; }
+        .browse-btn { display: inline-block; background: rgba(234,179,8,0.12); border: 1px solid rgba(234,179,8,0.3); color: var(--primary); border-radius: 50px; padding: 0.4rem 1.2rem; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: all 0.3s ease; }
+        .browse-btn:hover { background: rgba(234,179,8,0.22); border-color: var(--primary); }
+        #file-input { display: none; }
+
+        .preview-wrapper { display: none; margin-top: 1.25rem; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--card-border); }
+        .preview-wrapper img { width: 100%; max-height: 260px; object-fit: contain; display: block; background: rgba(0,0,0,0.3); }
+        .preview-badge { position: absolute; top: 10px; right: 10px; background: rgba(10,10,20,0.8); border: 1px solid var(--card-border); border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; color: var(--text-muted); backdrop-filter: blur(8px); }
+        .remove-image { position: absolute; top: 10px; left: 10px; background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.3); color: #ff6b6b; border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; cursor: pointer; transition: all 0.3s ease; font-family: 'Outfit', sans-serif; }
+        .remove-image:hover { background: rgba(255,80,80,0.28); border-color: #ff6b6b; }
+
+        .divider { height: 1px; background: var(--card-border); margin: 1.75rem 0; }
+
+        .process-btn { width: 100%; padding: 1rem; font-size: 1.05rem; font-weight: 600; font-family: 'Outfit', sans-serif; letter-spacing: 0.5px; color: #000; background: linear-gradient(135deg, #eab308, #fcd34d); border: none; border-radius: 14px; cursor: pointer; position: relative; overflow: hidden; transition: all 0.4s cubic-bezier(0.2,0.8,0.2,1); box-shadow: 0 4px 20px rgba(234,179,8,0.3); }
+        .process-btn::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent); transition: left 0.5s ease; }
+        .process-btn:hover::before { left: 100%; }
+        .process-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(234,179,8,0.45); }
+        .process-btn:active { transform: translateY(0); }
+        .process-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        .status-msg { text-align: center; font-size: 0.87rem; color: var(--text-muted); margin-top: 0.9rem; min-height: 1.2em; }
+        .status-msg.ready { color: #4ade80; }
+        .status-msg.error { color: #ff6b6b; }
+
+        /* ── Output ── */
+        .output-section { margin-top: 2.5rem; }
+        .output-heading { font-size: 0.75rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--primary); margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.75rem; }
+        .output-heading::after { content: ''; flex: 1; height: 1px; background: var(--card-border); }
+
+        /* Stats bar */
+        .stats-bar { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+        .stat-pill { display: flex; align-items: center; gap: 0.5rem; background: rgba(234,179,8,0.08); border: 1px solid rgba(234,179,8,0.2); border-radius: 50px; padding: 0.35rem 1rem; font-size: 0.78rem; }
+        .stat-pill .stat-val { color: var(--primary); font-weight: 700; font-size: 0.95rem; }
+        .stat-pill .stat-lbl { color: var(--text-muted); }
+
+        .output-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+        .output-grid-2-bot { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+        .output-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px; overflow: hidden; transition: transform 0.3s ease, box-shadow 0.3s ease; }
+        .output-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(0,0,0,0.3), 0 0 15px rgba(234,179,8,0.12); }
+        .output-card.full-width { grid-column: 1 / -1; }
+
+        .output-card-label { padding: 0.6rem 1rem; font-size: 0.82rem; font-weight: 600; letter-spacing: 0.4px; border-bottom: 1px solid var(--card-border); display: flex; align-items: center; gap: 0.5rem; }
+        .label-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+        .output-card canvas { width: 100%; display: block; background: #050508; }
+
+        .info-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.55rem 0.9rem; border-top: 1px solid var(--card-border); }
+        .chip { font-size: 0.68rem; letter-spacing: 0.4px; color: var(--text-muted); background: rgba(255,255,255,0.04); border: 1px solid var(--card-border); border-radius: 50px; padding: 0.18rem 0.55rem; }
+
+        .download-row { padding: 0.5rem 0.75rem; border-top: 1px solid var(--card-border); display: flex; justify-content: flex-end; }
+        .dl-btn { font-family: 'Outfit', sans-serif; font-size: 0.72rem; font-weight: 500; color: var(--text-muted); background: transparent; border: 1px solid var(--card-border); border-radius: 50px; padding: 0.2rem 0.7rem; cursor: pointer; transition: all 0.3s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; }
+        .dl-btn:hover { color: var(--primary); border-color: rgba(234,179,8,0.4); }
+
+        /* Params controls */
+        .params-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0; padding: 1rem 0 0; }
+        .param-group { display: flex; flex-direction: column; gap: 0.3rem; flex: 1; min-width: 120px; }
+        .param-group label { font-size: 0.75rem; color: var(--text-muted); letter-spacing: 0.5px; }
+        .param-group input[type=range] { accent-color: var(--primary); }
+        .param-group .param-val { font-size: 0.78rem; color: var(--primary); font-weight: 600; }
+
+        @media (max-width: 600px) {
+            header h1 { font-size: 1.8rem; }
+            .upload-card { padding: 1.25rem; }
+            .output-grid-2, .output-grid-2-bot { grid-template-columns: 1fr; }
+            .output-card.full-width { grid-column: auto; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="background-effects">
+        <div class="glow glow-1"></div>
+        <div class="glow glow-2"></div>
+        <div class="glow glow-3"></div>
+    </div>
+
+    <div class="container">
+        <a href="index.html" class="back-btn"><span class="arrow">←</span> Back to Computer Vision</a>
+
+        <header>
+            <span class="topic-tag">Lab 5</span>
+            <h1>Harris Corner Detection<br>& Visualization</h1>
+            <p>Replicates OpenCV's <code style="font-size:0.85em;color:var(--primary)">cv2.cornerHarris</code> — structure tensor → Harris response → corner marking</p>
+        </header>
+
+        <div class="upload-card">
+            <div class="drop-zone" id="drop-zone">
+                <span class="drop-icon">📐</span>
+                <div class="drop-title">Drag & drop your image here</div>
+                <div class="drop-sub">Supports JPG, PNG, BMP, TIFF — up to 20 MB</div>
+                <label class="browse-btn" for="file-input">Browse Files</label>
+                <input type="file" id="file-input" accept="image/*">
+            </div>
+
+            <div class="preview-wrapper" id="preview-wrapper">
+                <img id="preview-img" src="" alt="Preview">
+                <span class="preview-badge" id="preview-badge">—</span>
+                <button class="remove-image" id="remove-btn">✕ Remove</button>
+            </div>
+
+            <!-- Parameter Controls -->
+            <div class="params-row" id="params-row" style="display:none;">
+                <div class="param-group">
+                    <label>Block Size (neighbourhood)</label>
+                    <input type="range" id="param-block" min="2" max="7" value="2" step="1">
+                    <span class="param-val" id="val-block">2</span>
+                </div>
+                <div class="param-group">
+                    <label>Sobel Aperture (ksize)</label>
+                    <input type="range" id="param-ksize" min="3" max="7" value="3" step="2">
+                    <span class="param-val" id="val-ksize">3</span>
+                </div>
+                <div class="param-group">
+                    <label>Harris k factor</label>
+                    <input type="range" id="param-k" min="1" max="10" value="4" step="1">
+                    <span class="param-val" id="val-k">0.04</span>
+                </div>
+                <div class="param-group">
+                    <label>Corner threshold (%)</label>
+                    <input type="range" id="param-thresh" min="1" max="20" value="5" step="1">
+                    <span class="param-val" id="val-thresh">5%</span>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <button class="process-btn" id="process-btn" disabled>⚙️&nbsp; Process</button>
+            <div class="status-msg" id="status-msg">Upload an image to enable processing</div>
+        </div>
+
+        <!-- Output -->
+        <div class="output-section" id="output-section" style="display:none;">
+            <div class="output-heading">Output Results</div>
+
+            <!-- Stats -->
+            <div class="stats-bar">
+                <div class="stat-pill"><span class="stat-val" id="stat-corners">—</span><span class="stat-lbl">Corners detected</span></div>
+                <div class="stat-pill"><span class="stat-val" id="stat-size">—</span><span class="stat-lbl">Image size</span></div>
+                <div class="stat-pill"><span class="stat-val" id="stat-k">—</span><span class="stat-lbl">k value</span></div>
+                <div class="stat-pill"><span class="stat-val" id="stat-thresh">—</span><span class="stat-lbl">Threshold</span></div>
+            </div>
+
+            <!-- Row 1: Original + Grayscale -->
+            <div class="output-grid-2">
+                <div class="output-card">
+                    <div class="output-card-label"><span class="label-dot" style="background:#ffffff;"></span>Original</div>
+                    <canvas id="canvas-original"></canvas>
+                    <div class="download-row"><a class="dl-btn" id="dl-original" download="original.png">⬇ Save</a></div>
+                </div>
+                <div class="output-card">
+                    <div class="output-card-label"><span class="label-dot" style="background:#a0a0b0;"></span>Grayscale</div>
+                    <canvas id="canvas-gray"></canvas>
+                    <div class="info-chips"><span class="chip">COLOR_BGR2GRAY</span></div>
+                    <div class="download-row"><a class="dl-btn" id="dl-gray" download="gray.png">⬇ Save</a></div>
+                </div>
+            </div>
+
+            <br>
+
+            <!-- Row 2: Harris Response Heatmap + Thresholded -->
+            <div class="output-grid-2">
+                <div class="output-card">
+                    <div class="output-card-label"><span class="label-dot" style="background:#fbbf24;"></span>Harris Response (R)</div>
+                    <canvas id="canvas-harris-resp"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">R = det(M) − k·trace(M)²</span>
+                        <span class="chip">Heatmap</span>
+                    </div>
+                    <div class="download-row"><a class="dl-btn" id="dl-harris-resp" download="harris_response.png">⬇ Save</a></div>
+                </div>
+                <div class="output-card">
+                    <div class="output-card-label"><span class="label-dot" style="background:#ef4444;"></span>Thresholded Corners</div>
+                    <canvas id="canvas-harris-thresh"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">R > threshold·max(R)</span>
+                        <span class="chip">Binary map</span>
+                    </div>
+                    <div class="download-row"><a class="dl-btn" id="dl-harris-thresh" download="harris_thresh.png">⬇ Save</a></div>
+                </div>
+            </div>
+
+            <br>
+
+            <!-- Row 3: Corners on original (full-width) -->
+            <div class="output-grid-2">
+                <div class="output-card full-width">
+                    <div class="output-card-label"><span class="label-dot" style="background:#eab308;"></span>Corners Marked on Original Image</div>
+                    <canvas id="canvas-corners"></canvas>
+                    <div class="info-chips">
+                        <span class="chip">dst > 0.01·max(dst) → red pixels</span>
+                        <span class="chip" id="chip-corner-count">—</span>
+                    </div>
+                    <div class="download-row"><a class="dl-btn" id="dl-corners" download="harris_corners.png">⬇ Save</a></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <canvas id="canvas-source" style="display:none;"></canvas>
+
+    <script>
+        // ─── DOM refs ─────────────────────────────────────────────────────────
+        const dropZone      = document.getElementById('drop-zone');
+        const fileInput     = document.getElementById('file-input');
+        const previewWrap   = document.getElementById('preview-wrapper');
+        const previewImg    = document.getElementById('preview-img');
+        const previewBadge  = document.getElementById('preview-badge');
+        const removeBtn     = document.getElementById('remove-btn');
+        const processBtn    = document.getElementById('process-btn');
+        const statusMsg     = document.getElementById('status-msg');
+        const outputSection = document.getElementById('output-section');
+        const paramsRow     = document.getElementById('params-row');
+        const srcCanvas     = document.getElementById('canvas-source');
+        const srcCtx        = srcCanvas.getContext('2d');
+        let loadedImage     = null;
+
+        // ─── Parameter controls ───────────────────────────────────────────────
+        const paramBlock  = document.getElementById('param-block');
+        const paramKsize  = document.getElementById('param-ksize');
+        const paramK      = document.getElementById('param-k');
+        const paramThresh = document.getElementById('param-thresh');
+
+        paramBlock.addEventListener('input',  () => { document.getElementById('val-block').textContent  = paramBlock.value; });
+        paramKsize.addEventListener('input',  () => { document.getElementById('val-ksize').textContent  = paramKsize.value; });
+        paramK.addEventListener('input',      () => { document.getElementById('val-k').textContent      = (paramK.value / 100).toFixed(2); });
+        paramThresh.addEventListener('input', () => { document.getElementById('val-thresh').textContent = paramThresh.value + '%'; });
+
+        // ─── Utilities ────────────────────────────────────────────────────────
+        function formatBytes(b) {
+            if (b < 1024) return b + ' B';
+            if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+            return (b/1048576).toFixed(2) + ' MB';
+        }
+
+        function putGray(id, arr, W, H) {
+            const c = document.getElementById(id);
+            c.width = W; c.height = H;
+            const out = new ImageData(W, H);
+            for (let i = 0; i < W * H; i++) {
+                const idx = i * 4;
+                out.data[idx] = out.data[idx+1] = out.data[idx+2] = arr[i];
+                out.data[idx+3] = 255;
+            }
+            c.getContext('2d').putImageData(out, 0, 0);
+            setDl(id);
+        }
+
+        function setDl(canvasId) {
+            const dlId = 'dl-' + canvasId.replace('canvas-', '');
+            const el   = document.getElementById(dlId);
+            if (el) el.href = document.getElementById(canvasId).toDataURL('image/png');
+        }
+
+        // ─── Grayscale ────────────────────────────────────────────────────────
+        function toGray(px, W, H) {
+            const g = new Float32Array(W * H);
+            for (let i = 0; i < W * H; i++) {
+                const p = i * 4;
+                g[i] = 0.299 * px[p] + 0.587 * px[p+1] + 0.114 * px[p+2];
+            }
+            return g;
+        }
+
+        // ─── Sobel derivatives ────────────────────────────────────────────────
+        const KX = [-1,0,1,-2,0,2,-1,0,1];
+        const KY = [-1,-2,-1,0,0,0,1,2,1];
+
+        function conv3(g, W, H, K) {
+            const out = new Float32Array(W * H);
+            for (let y = 1; y < H-1; y++) {
+                for (let x = 1; x < W-1; x++) {
+                    let s = 0, ki = 0;
+                    for (let ky = -1; ky <= 1; ky++)
+                        for (let kx = -1; kx <= 1; kx++)
+                            s += g[(y+ky)*W + (x+kx)] * K[ki++];
+                    out[y*W+x] = s;
+                }
+            }
+            return out;
+        }
+
+        // ─── Box / Gaussian smoothing over blockSize × blockSize window ───────
+        function boxSmooth(arr, W, H, half) {
+            const out = new Float32Array(W * H);
+            for (let y = 0; y < H; y++) {
+                for (let x = 0; x < W; x++) {
+                    let s = 0, cnt = 0;
+                    for (let dy = -half; dy <= half; dy++) {
+                        for (let dx = -half; dx <= half; dx++) {
+                            const ny = Math.min(H-1, Math.max(0, y+dy));
+                            const nx = Math.min(W-1, Math.max(0, x+dx));
+                            s += arr[ny*W+nx]; cnt++;
+                        }
+                    }
+                    out[y*W+x] = s / cnt;
+                }
+            }
+            return out;
+        }
+
+        // ─── Jet colormap for Harris response heatmap ─────────────────────────
+        function jetColor(t) {
+            // t in [0,1] → RGB
+            const r = Math.min(1, Math.max(0, 1.5 - Math.abs(4*t - 3)));
+            const g = Math.min(1, Math.max(0, 1.5 - Math.abs(4*t - 2)));
+            const b = Math.min(1, Math.max(0, 1.5 - Math.abs(4*t - 1)));
+            return [Math.round(r*255), Math.round(g*255), Math.round(b*255)];
+        }
+
+        // ─── Core Harris Processing ───────────────────────────────────────────
+        function processImage(img) {
+            const W = img.naturalWidth, H = img.naturalHeight;
+            const blockSize  = parseInt(paramBlock.value);
+            const kVal       = parseInt(paramK.value) / 100;
+            const threshPct  = parseInt(paramThresh.value) / 100;
+            const half       = Math.floor(blockSize / 2);
+
+            srcCanvas.width = W; srcCanvas.height = H;
+            srcCtx.drawImage(img, 0, 0);
+            const src = srcCtx.getImageData(0, 0, W, H);
+            const px  = src.data;
+
+            // 1. Original
+            const c0 = document.getElementById('canvas-original');
+            c0.width = W; c0.height = H;
+            c0.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), W, H), 0, 0);
+            setDl('canvas-original');
+
+            // 2. Grayscale
+            const gray = toGray(px, W, H);
+            putGray('canvas-gray', Uint8Array.from(gray, v => Math.min(255, Math.max(0, v))), W, H);
+
+            // 3. Derivatives
+            const Ix  = conv3(gray, W, H, KX);
+            const Iy  = conv3(gray, W, H, KY);
+
+            // 4. Structure tensor elements
+            const Ix2  = Ix.map(v => v * v);
+            const Iy2  = Iy.map(v => v * v);
+            const IxIy = Ix.map((v, i) => v * Iy[i]);
+
+            // 5. Smooth over block window
+            const sIx2  = boxSmooth(Ix2,  W, H, half);
+            const sIy2  = boxSmooth(Iy2,  W, H, half);
+            const sIxIy = boxSmooth(IxIy, W, H, half);
+
+            // 6. Harris response R = det(M) - k * trace(M)^2
+            const R = new Float32Array(W * H);
+            for (let i = 0; i < W * H; i++) {
+                const det   = sIx2[i] * sIy2[i] - sIxIy[i] * sIxIy[i];
+                const trace = sIx2[i] + sIy2[i];
+                R[i] = det - kVal * trace * trace;
+            }
+
+            // Find max positive R
+            let maxR = 0;
+            for (const v of R) if (v > maxR) maxR = v;
+
+            // 7. Harris Response Heatmap (jet colormap)
+            const respCanvas = document.getElementById('canvas-harris-resp');
+            respCanvas.width = W; respCanvas.height = H;
+            const respData = new ImageData(W, H);
+            for (let i = 0; i < W * H; i++) {
+                const t   = maxR > 0 ? Math.max(0, R[i]) / maxR : 0;
+                const [r,g,b] = jetColor(t);
+                const idx = i * 4;
+                respData.data[idx]   = r;
+                respData.data[idx+1] = g;
+                respData.data[idx+2] = b;
+                respData.data[idx+3] = 255;
+            }
+            respCanvas.getContext('2d').putImageData(respData, 0, 0);
+            setDl('canvas-harris-resp');
+
+            // 8. Thresholded corner map (binary)
+            const threshold = threshPct * maxR;
+            const binMap    = new Uint8Array(W * H);
+            let   cornerCount = 0;
+            for (let i = 0; i < W * H; i++) {
+                if (R[i] > threshold) { binMap[i] = 255; cornerCount++; }
+            }
+            putGray('canvas-harris-thresh', binMap, W, H);
+
+            // 9. Mark corners on original (red pixels)
+            const cornersCanvas = document.getElementById('canvas-corners');
+            cornersCanvas.width = W; cornersCanvas.height = H;
+            const cornersData   = new ImageData(new Uint8ClampedArray(px), W, H);
+            // Draw red dots (3×3 squares) around each corner
+            for (let y = 1; y < H-1; y++) {
+                for (let x = 1; x < W-1; x++) {
+                    if (R[y*W+x] > threshold) {
+                        // Mark 3×3 area red
+                        for (let dy = -2; dy <= 2; dy++) {
+                            for (let dx = -2; dx <= 2; dx++) {
+                                const ny = Math.min(H-1, Math.max(0, y+dy));
+                                const nx = Math.min(W-1, Math.max(0, x+dx));
+                                const cidx = (ny*W+nx) * 4;
+                                cornersData.data[cidx]   = 255;
+                                cornersData.data[cidx+1] = 0;
+                                cornersData.data[cidx+2] = 0;
+                                cornersData.data[cidx+3] = 255;
+                            }
+                        }
+                    }
+                }
+            }
+            cornersCanvas.getContext('2d').putImageData(cornersData, 0, 0);
+            setDl('canvas-corners');
+
+            // Update stats
+            document.getElementById('stat-corners').textContent  = cornerCount.toLocaleString();
+            document.getElementById('stat-size').textContent     = `${W}×${H}`;
+            document.getElementById('stat-k').textContent        = kVal.toFixed(2);
+            document.getElementById('stat-thresh').textContent   = `${(threshPct*100).toFixed(0)}% of max(R)`;
+            document.getElementById('chip-corner-count').textContent = `${cornerCount.toLocaleString()} corners`;
+
+            outputSection.style.display = 'block';
+            outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // ─── Image Loading ────────────────────────────────────────────────────
+        function loadImage(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                statusMsg.textContent = '⚠️ Please upload a valid image file.';
+                statusMsg.className = 'status-msg error'; return;
+            }
+            const reader = new FileReader();
+            reader.onload = e => {
+                previewImg.onload = () => { loadedImage = previewImg; };
+                previewImg.src = e.target.result;
+                previewBadge.textContent = `${file.name}  ·  ${formatBytes(file.size)}`;
+                previewWrap.style.display = 'block';
+                dropZone.style.display = 'none';
+                paramsRow.style.display = 'flex';
+                outputSection.style.display = 'none';
+                processBtn.disabled = false;
+                statusMsg.textContent = '✅ Image ready — adjust parameters and click Process';
+                statusMsg.className = 'status-msg ready';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ─── Events ───────────────────────────────────────────────────────────
+        dropZone.addEventListener('click',    () => fileInput.click());
+        fileInput.addEventListener('change',  e  => { if (e.target.files.length) loadImage(e.target.files[0]); });
+        dropZone.addEventListener('dragover', e  => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave',()  => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault(); dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length) loadImage(e.dataTransfer.files[0]);
+        });
+
+        removeBtn.addEventListener('click', () => {
+            previewImg.src = ''; previewWrap.style.display = 'none';
+            dropZone.style.display = 'block'; fileInput.value = '';
+            paramsRow.style.display = 'none';
+            processBtn.disabled = true; outputSection.style.display = 'none';
+            loadedImage = null;
+            statusMsg.textContent = 'Upload an image to enable processing';
+            statusMsg.className = 'status-msg';
+        });
+
+        processBtn.addEventListener('click', () => {
+            if (!loadedImage) return;
+            processBtn.innerHTML = '⏳&nbsp; Processing…';
+            processBtn.disabled = true;
+            statusMsg.textContent = 'Computing Harris corner response…';
+            statusMsg.className = 'status-msg';
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    processImage(loadedImage);
+                    processBtn.innerHTML = '⚙️&nbsp; Process';
+                    processBtn.disabled = false;
+                    statusMsg.textContent = '✅ All outputs generated!';
+                    statusMsg.className = 'status-msg ready';
+                }, 50);
+            });
+        });
+    </script>
+</body>
+</html>

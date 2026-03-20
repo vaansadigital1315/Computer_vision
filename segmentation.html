@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Means Segmentation</title>
+    <meta name="description" content="In-browser image segmentation using K-Means color clustering and quantization.">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #fbbf24;
+            --secondary: #fcd34d;
+            --accent: #f59e0b;
+            --dark-bg: #0a0a14;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #ffffff;
+            --text-muted: #a0a0b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 3rem 1.5rem;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        .background-effects { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+        .glow { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; animation: float 20s infinite ease-in-out alternate; }
+        .glow-1 { width: 40vw; height: 40vw; background: var(--primary); top: -10%; left: -10%; animation-delay: 0s; }
+        .glow-2 { width: 30vw; height: 30vw; background: #fcd34d; bottom: -5%; right: -5%; animation-delay: -5s; }
+
+        @keyframes float {
+            0%   { transform: translate(0, 0) scale(1); }
+            50%  { transform: translate(5%, 5%) scale(1.1); }
+            100% { transform: translate(-5%, 10%) scale(0.9); }
+        }
+
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            text-decoration: none; color: var(--text-muted);
+            font-size: 0.9rem; font-weight: 500; margin-bottom: 2rem;
+            transition: color 0.3s ease, gap 0.3s ease;
+        }
+        .back-btn:hover { color: var(--text-main); gap: 0.75rem; }
+        .back-btn:hover .arrow { transform: translateX(-3px); }
+        .back-btn .arrow { transition: transform 0.3s ease; }
+
+        .container { width: 100%; max-width: 900px; z-index: 1; animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        header { text-align: center; margin-bottom: 2.5rem; }
+        .topic-tag {
+            display: inline-block; font-size: 0.75rem; font-weight: 600;
+            letter-spacing: 2px; text-transform: uppercase; color: var(--primary);
+            background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.25);
+            border-radius: 50px; padding: 0.3rem 1rem; margin-bottom: 1rem;
+        }
+        header h1 {
+            font-size: 2.4rem; font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--secondary));
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px; line-height: 1.2; margin-bottom: 0.6rem;
+        }
+        header p { font-size: 1rem; color: var(--text-muted); font-weight: 300; }
+
+        .card {
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 24px; padding: 2rem;
+            backdrop-filter: blur(16px);
+        }
+
+        .drop-zone {
+            border: 2px dashed rgba(251, 191, 36, 0.3); border-radius: 16px;
+            padding: 2.5rem 2rem; text-align: center; cursor: pointer;
+            background: rgba(251, 191, 36, 0.02); transition: all 0.3s ease;
+        }
+        .drop-zone:hover { border-color: var(--primary); background: rgba(251, 191, 36, 0.05); }
+        .drop-icon { font-size: 3rem; margin-bottom: 0.75rem; display: block; filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.4)); }
+        
+        .browse-btn {
+            display: inline-block; background: rgba(251, 191, 36, 0.12);
+            border: 1px solid rgba(251, 191, 36, 0.3); color: var(--primary);
+            border-radius: 50px; padding: 0.4rem 1.2rem;
+            font-size: 0.85rem; font-weight: 500; cursor: pointer;
+        }
+
+        .preview-wrapper { display: none; margin-top: 1.25rem; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--card-border); }
+        .preview-wrapper img { width: 100%; max-height: 350px; object-fit: contain; display: block; background: rgba(0,0,0,0.3); }
+        .preview-badge { position: absolute; top: 10px; right: 10px; background: rgba(10,10,20,0.8); border: 1px solid var(--card-border); border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; color: var(--text-muted); backdrop-filter: blur(8px); }
+        .remove-image { position: absolute; top: 10px; left: 10px; background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.3); color: #ff6b6b; border-radius: 50px; padding: 0.25rem 0.75rem; font-size: 0.72rem; cursor: pointer; transition: all 0.3s ease; }
+        .remove-image:hover { background: rgba(255,80,80,0.28); border-color: #ff6b6b; }
+
+        .slid-box { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+        .slid-box label { font-size: 0.95rem; color: var(--text-muted); font-weight: 500; }
+        .slid-box label span { color: var(--primary); font-weight: 700; margin-left: 0.5rem; }
+        input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+
+        .divider { height: 1px; background: var(--card-border); margin: 1.75rem 0; }
+        
+        .proc-btn {
+            width: 100%; padding: 1rem; font-size: 1.05rem; font-weight: 600;
+            color: #000; background: linear-gradient(135deg, #fbbf24, #fcd34d);
+            border: none; border-radius: 14px; cursor: pointer;
+            transition: all 0.3s ease; box-shadow: 0 4px 20px rgba(251,191,36,0.25);
+        }
+        .proc-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(251,191,36,0.4); }
+        .proc-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        .out-sec { margin-top: 2.5rem; animation: fadeInUp 0.7s ease; }
+        .out-hd { font-size: .75rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--primary); margin-bottom: 1.25rem; display: flex; align-items: center; gap: .75rem; }
+        .out-hd::after { content: ''; flex: 1; height: 1px; background: var(--card-border); }
+        .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1rem; }
+        .oc { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px; overflow: hidden; }
+        .oc canvas { width: 100%; display: block; background: #050508; }
+        .oc-lbl { padding: .6rem 1rem; font-size: .82rem; font-weight: 600; border-bottom: 1px solid var(--card-border); }
+        .dlr { padding: .5rem .75rem; border-top: 1px solid var(--card-border); display: flex; justify-content: flex-end; }
+        .dlb { font-size: .72rem; color: var(--text-muted); text-decoration: none; border: 1px solid var(--card-border); border-radius: 50px; padding: .2rem .7rem; transition: all 0.3s ease; }
+        .dlb:hover { color: var(--primary); border-color: var(--primary); }
+    </style>
+</head>
+<body>
+<div class="background-effects">
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+</div>
+<div class="container">
+    <a href="index.html" class="back-btn"><span class="arrow">←</span> Back to Computer Vision</a>
+    <header>
+        <span class="topic-tag">Lab 8</span>
+        <h1>K-Means Segmentation</h1>
+        <p>Replicates <code style="color:var(--primary)">cv2.kmeans</code> — Iterative color clustering for quantization</p>
+    </header>
+    <div class="card">
+        <div class="drop-zone" id="dz">
+            <span class="drop-icon">🧩</span>
+            <div class="dt">Drag & drop your image here</div>
+            <label class="browse-btn">Browse Files</label>
+            <input type="file" id="fi" accept="image/*" style="display:none;">
+        </div>
+        
+        <div class="preview-wrapper" id="pw">
+            <img id="pi" src="" alt="Preview">
+            <span class="preview-badge" id="pb">—</span>
+            <button class="remove-image" id="rm">✕ Remove</button>
+        </div>
+
+        <div class="slid-box">
+            <label>Number of Clusters (K):<span id="k-val">3</span></label>
+            <input type="range" id="k-slid" min="2" max="10" value="3">
+        </div>
+        <div class="divider"></div>
+        <button class="proc-btn" id="pb2" disabled>⚙️&nbsp; Process Image</button>
+        <div id="sm" style="text-align:center; font-size:0.85rem; margin-top:0.8rem; color:var(--text-muted); font-weight: 300;">Ready to segment</div>
+    </div>
+    <div class="out-sec" id="os" style="display:none;">
+        <div class="out-hd">Output Results</div>
+        <div class="grid2">
+            <div class="oc"><div class="oc-lbl">Original</div><canvas id="c-orig"></canvas><div class="dlr"><a class="dlb" id="d-orig" download="orig.png">⬇ Save</a></div></div>
+            <div class="oc"><div class="oc-lbl">Segmented (K-Means)</div><canvas id="c-seg"></canvas><div class="dlr"><a class="dlb" id="d-seg" download="seg.png">⬇ Save</a></div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const dz=document.getElementById('dz'), fi=document.getElementById('fi'), ks=document.getElementById('k-slid'), kv=document.getElementById('k-val');
+const pw=document.getElementById('pw'), pi=document.getElementById('pi'), pb=document.getElementById('pb'), rm=document.getElementById('rm');
+const pb2=document.getElementById('pb2'), os=document.getElementById('os'), sm=document.getElementById('sm');
+let img=null;
+
+function fmtB(b){ return b<1024?b+' B':b<1048576?(b/1024).toFixed(1)+' KB':(b/1048576).toFixed(2)+' MB'; }
+
+ks.oninput=()=>kv.textContent=ks.value;
+dz.onclick=()=>fi.click();
+
+fi.onchange=e=>{
+    const f=e.target.files[0]; if(!f)return;
+    const r=new FileReader(); r.onload=ev=>{
+        const i=new Image(); i.onload=()=>{
+            img=i; 
+            const co=document.getElementById('c-orig'); co.width=i.width; co.height=i.height; co.getContext('2d').drawImage(i,0,0);
+            document.getElementById('d-orig').href=co.toDataURL(); 
+            pb2.disabled=false;
+            pi.src=ev.target.result;
+            pb.textContent=`${f.name} · ${fmtB(f.size)}`;
+            pw.style.display='block';
+            dz.style.display='none';
+            os.style.display='none';
+        }; i.src=ev.target.result;
+    }; r.readAsDataURL(f);
+};
+
+rm.onclick=()=>{
+    img=null; fi.value=''; pi.src='';
+    pw.style.display='none'; dz.style.display='block';
+    os.style.display='none'; pb2.disabled=true;
+    sm.textContent='Ready to segment';
+};
+
+pb2.onclick=async()=>{
+    if(!img)return; 
+    pb2.disabled=true; 
+    pb2.innerHTML='⏳ Processing…'; 
+    os.style.display='none';
+    sm.textContent='Clustering pixels…';
+
+    const w=img.width, h=img.height, K=parseInt(ks.value);
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = w; tempCanvas.height = h;
+    const tempCtx = tempCanvas.width > 0 ? tempCanvas.getContext('2d') : null;
+    if(!tempCtx) return;
+    tempCtx.drawImage(img, 0, 0);
+    const px = tempCtx.getImageData(0, 0, w, h).data;
+    
+    // Initial centroids: K random pixels
+    let cents = [];
+    for(let i=0; i<K; i++) {
+        let idx = Math.floor(Math.random() * (w*h)) * 4;
+        cents.push([px[idx], px[idx+1], px[idx+2]]);
+    }
+
+    let clusters = new Int32Array(w*h);
+    const maxIters = 6;
+
+    for(let it=0; it<maxIters; it++) {
+        // Assignment
+        for(let i=0; i<w*h; i++) {
+            let minDist = Infinity, bestIdx = 0;
+            const r = px[i*4], g = px[i*4+1], b = px[i*4+2];
+            for(let j=0; j<K; j++) {
+                let d = Math.pow(r-cents[j][0],2) + Math.pow(g-cents[j][1],2) + Math.pow(b-cents[j][2],2);
+                if(d < minDist) { minDist = d; bestIdx = j; }
+            }
+            clusters[i] = bestIdx;
+        }
+
+        // Update
+        let newCents = Array.from({length: K}, () => [0, 0, 0, 0]); // sumR, sumG, sumB, count
+        for(let i=0; i<w*h; i++) {
+            let c = clusters[i];
+            newCents[c][0] += px[i*4];
+            newCents[c][1] += px[i*4+1];
+            newCents[c][2] += px[i*4+2];
+            newCents[c][3]++;
+        }
+        for(let j=0; j<K; j++) {
+            if(newCents[j][3] > 0) {
+                cents[j] = [
+                    newCents[j][0] / newCents[j][3],
+                    newCents[j][1] / newCents[j][3],
+                    newCents[j][2] / newCents[j][3]
+                ];
+            }
+        }
+        await new Promise(r => setTimeout(r, 40));
+    }
+
+    const cs = document.getElementById('c-seg');
+    cs.width = w; cs.height = h;
+    const g2 = cs.getContext('2d');
+    const id = g2.createImageData(w, h);
+    for(let i=0; i<w*h; i++) {
+        const c = clusters[i];
+        id.data[i*4]   = cents[c][0];
+        id.data[i*4+1] = cents[c][1];
+        id.data[i*4+2] = cents[c][2];
+        id.data[i*4+3] = 255;
+    }
+    g2.putImageData(id, 0, 0);
+    document.getElementById('d-seg').href = cs.toDataURL();
+
+    os.style.display = 'block';
+    pb2.disabled = false;
+    pb2.innerHTML = '⚙️&nbsp; Process Image';
+    sm.textContent = 'Segmentation complete';
+    os.scrollIntoView({behavior:'smooth', block:'start'});
+};
+</script>
+</body>
+</html>
